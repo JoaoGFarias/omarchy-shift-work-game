@@ -7,7 +7,7 @@ const LOOKS = {
 };
 const gauss = (x, y, a, b, w, h = w) => Math.exp(-(((x - a) / w) ** 2) - ((y - b) / h) ** 2);
 function headShape(scale, cut) {
-  const g = new THREE.SphereGeometry(1, 72, 56), p = g.attributes.position, v = new THREE.Vector3();
+  const g = new THREE.SphereGeometry(1, 128, 88), p = g.attributes.position, v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i); let { x, y, z } = v; const f = Math.max(0, z), jaw = y < -0.1 ? 1 - 0.3 * Math.min(1, (-0.1 - y) / 0.8) : 1;
     x *= jaw * (1 - 0.07 * Math.max(0, y - 0.4)); if (y < 0) z *= 1 - 0.1 * -y * (z < 0 ? 2.5 : 0.4);
@@ -21,7 +21,7 @@ const LIMB = new THREE.CapsuleGeometry(1, 1, 8, 20), UP = new THREE.Vector3(0, 1
 let man = null;
 function seat(id) {
   if (man?.id === id) return; if (man) scene.remove(man.group);
-  const L = LOOKS[id], tone = blend_(L.skin, PALETTE.foreground, 0.06), skin = matt(tone, 0.6), cloth = matt(blend_(L.cloth, PALETTE.background, 0.12), 0.95), collar = matt(blend_(L.collar, L.cloth, 0.45), 0.9), hair = matt(L.hair, 0.8), wood = matt(ROOMS[dressed].wood, 0.7), group = new THREE.Group(); scene.add(group);
+  const L = LOOKS[id], tone = blend_(L.skin, PALETTE.foreground, 0.06), skin = matt(tone, 0.6), cloth = matt(blend_(L.cloth, PALETTE.background, 0.12), 0.95), collar = matt(blend_(L.collar, L.cloth, 0.45), 0.9), hair = matt(L.hair, 0.85, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), wood = matt(ROOMS[dressed].wood, 0.7), group = new THREE.Group(); scene.add(group);
   const chair = new THREE.Group(); block(chair, wood, 0, 0.44, -0.86, 0.46, 0.04, 0.44); for (const x of [-0.2, 0.2]) { block(chair, wood, x, 0.7, -1.09, 0.04, 1.0, 0.04); block(chair, wood, x, 0.22, -0.68, 0.04, 0.44, 0.04); } for (const y of [0.78, 0.98, 1.14]) block(chair, wood, 0, y, -1.09, 0.4, 0.06, 0.025); group.add(chair);
   const hips = new THREE.Group(); hips.position.set(0, 0.5, -0.84); group.add(hips);
   const trunk = new THREE.Mesh(new THREE.LatheGeometry([[0.001, -0.06], [0.15, -0.05], [0.165, 0.02], [0.15, 0.14], [0.158, 0.26], [0.178, 0.37], [0.178, 0.44], [0.145, 0.5], [0.08, 0.535], [0.05, 0.55], [0.001, 0.552]].map(([r, y]) => new THREE.Vector2(r, y)), 40), cloth); trunk.scale.set(1.08 * L.wide, 1, 0.68); trunk.castShadow = trunk.receiveShadow = true; const chest = new THREE.Group(); chest.add(trunk); hips.add(chest);
@@ -38,11 +38,11 @@ function seat(id) {
   if (L.style === 'long') for (const x of [-1, 1]) { const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, 0.12, 8, 18), hair); b.position.set(x * 0.072, -0.055, -0.04); b.rotation.z = x * 0.08; b.scale.set(0.8, 1, 1.5); b.castShadow = true; head.add(b); }
   const eyes = [], lids = [], brows = [], white = matt('#e2dcd3', 0.25), iris = matt(L.age ? '#4d6470' : '#3a2718', 0.2), pupil = new THREE.MeshBasicMaterial({ color: '#080606' });
   for (const x of [-1, 1]) {
-    const eye = new THREE.Group(); eye.position.set(x * 0.0295, 0.0085, 0.0735); const ball = new THREE.Mesh(new THREE.SphereGeometry(0.0128, 24, 18), white), ring = new THREE.Mesh(new THREE.CircleGeometry(0.0062, 20), iris), dot = new THREE.Mesh(new THREE.CircleGeometry(0.003, 16), pupil); ring.position.z = 0.0127; dot.position.z = 0.013; const look = new THREE.Group(); look.add(ball, ring, dot); eye.add(look); eyes.push(look);
-    const lid = (start) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.0144, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), skin.clone()); m.rotation.x = start; eye.add(m); return m; }; lids.push([lid(-0.2), lid(Math.PI)]); head.add(eye);
+    const eye = new THREE.Group(); eye.position.set(x * 0.0295, 0.0085, 0.0712); const ball = new THREE.Mesh(new THREE.SphereGeometry(0.0128, 24, 18), white), ring = new THREE.Mesh(new THREE.CircleGeometry(0.0062, 20), iris), dot = new THREE.Mesh(new THREE.CircleGeometry(0.003, 16), pupil); ring.position.z = 0.0127; dot.position.z = 0.013; const look = new THREE.Group(); look.add(ball, ring, dot); eye.add(look); eyes.push(look);
+    const lid = (start) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.0138, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), matt(blend_(tone, '#6b2f22', 0.22), 0.8)); m.rotation.x = start; eye.add(m); return m; }; lids.push([lid(-0.2), lid(Math.PI)]); head.add(eye);
     const bow = new THREE.CatmullRomCurve3([[-0.017, -0.001, -0.004], [-0.006, 0.003, 0.002], [0.006, 0.003, 0.002], [0.017, -0.002, -0.006]].map(a => new THREE.Vector3(...a))), brow = new THREE.Mesh(new THREE.TubeGeometry(bow, 16, 0.0028, 8), matt(L.brow, 0.9)); brow.position.set(x * 0.031, 0.033, 0.0905); brow.rotation.y = x * 0.35; brow.scale.z = 0.7; head.add(brow); brows.push(brow);
   }
-  const mouth = new THREE.Group(); mouth.position.set(0, -0.0515, 0.0905); const lip = matt(blend_(tone, '#6a2529', 0.55), 0.5), bend = y => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-0.021, -0.0022, -0.0075], [-0.009, y, 0.0005], [0, y * 0.7, 0.0015], [0.009, y, 0.0005], [0.021, -0.0022, -0.0075]].map(a => new THREE.Vector3(...a))), 24, 0.0031, 8), upper = new THREE.Mesh(bend(0.0016), lip), under = new THREE.Mesh(bend(-0.0022), lip), hole = new THREE.Mesh(new THREE.SphereGeometry(0.0165, 24, 16), new THREE.MeshBasicMaterial({ color: '#1c0708' })); hole.scale.set(1, 0.1, 0.18); hole.position.z = -0.003; mouth.add(upper, under, hole); head.add(mouth);
+  const mouth = new THREE.Group(); mouth.position.set(0, -0.0515, 0.0875); const lip = matt(blend_(tone, '#5a1f22', 0.55), 0.5), bend = y => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-0.021, -0.0022, -0.0075], [-0.009, y, 0.0005], [0, y * 0.7, 0.0015], [0.009, y, 0.0005], [0.021, -0.0022, -0.0075]].map(a => new THREE.Vector3(...a))), 24, 0.0031, 8), upper = new THREE.Mesh(bend(0.0016), lip), under = new THREE.Mesh(bend(-0.0022), lip), hole = new THREE.Mesh(new THREE.SphereGeometry(0.0165, 24, 16), new THREE.MeshBasicMaterial({ color: '#1c0708' })); hole.scale.set(1, 0.1, 0.18); hole.position.z = -0.003; mouth.add(upper, under, hole); head.add(mouth);
   const arms = [-1, 1].map(side => { const upperArm = new THREE.Mesh(LIMB, cloth), fore = new THREE.Mesh(LIMB, cloth), hand = new THREE.Group(), palm = new THREE.Mesh(new THREE.SphereGeometry(0.042, 24, 18), skin); palm.scale.set(0.85, 0.42, 1.05); hand.add(palm); const fingers = []; for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.0082, 0.05, 6, 12).rotateX(Math.PI / 2), skin); f.position.set((i - 1.5) * 0.0172, 0, 0.055 - Math.abs(i - 1.3) * 0.004); f.castShadow = true; hand.add(f); fingers.push(f); } const th = new THREE.Mesh(new THREE.CapsuleGeometry(0.0095, 0.034, 6, 12).rotateX(Math.PI / 2), skin); th.position.set(-side * 0.036, 0, 0.022); th.rotation.y = -side * 0.6; hand.add(th); const iron = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.0055, 10, 28), matt('#8d939c', 0.3, { metalness: 0.7 })); iron.position.z = -0.045; hand.add(iron); for (const m of [upperArm, fore, palm]) m.castShadow = m.receiveShadow = true; group.add(upperArm, fore, hand); return { side, upperArm, fore, hand, fingers }; });
   const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.2, 10).rotateZ(Math.PI / 2), matt('#8d939c', 0.3, { metalness: 0.7 })); group.add(bar);
   for (const x of [-1, 1]) { const thigh = new THREE.Mesh(LIMB, matt('#2c2e34', 0.95)), shin = new THREE.Mesh(LIMB, thigh.material); between(thigh, new THREE.Vector3(x * 0.09, 0.5, -0.82), new THREE.Vector3(x * 0.13, 0.5, -0.42), 0.075); between(shin, new THREE.Vector3(x * 0.13, 0.48, -0.42), new THREE.Vector3(x * 0.13, 0.06, -0.46), 0.055); thigh.castShadow = shin.castShadow = true; group.add(thigh, shin); }
@@ -51,15 +51,15 @@ function seat(id) {
 }
 // Skin, with bruises and blood that stay for as long as the session does.
 function paintFace(wounds, less) {
-  const key = less ? 0 : wounds; if (man.wounds === key) return; man.wounds = key; const { face, L, tone } = man, p = face.geometry.attributes.position, c = face.geometry.attributes.color, s = new THREE.Color(), k = key && Math.min(1, 0.55 + key * 0.15), bruise = blend_(tone, '#4a1f4e', 0.75), blood = col('#6d0b0e'), deep = blend_(tone, '#6b2f22', 0.45);
+  const key = less ? 0 : wounds; if (man.wounds === key) return; man.wounds = key; const { face, L, tone } = man, p = face.geometry.attributes.position, c = face.geometry.attributes.color, s = new THREE.Color(), k = key && Math.min(1, 0.55 + key * 0.15), bruise = blend_(tone, '#3d1240', 0.85), blood = col('#8a0d10'), deep = blend_(tone, '#6b2f22', 0.45);
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i) / 0.079, y = p.getY(i) / 0.112, front = p.getZ(i) > 0.01 ? 1 : 0; s.copy(tone);
     s.lerp(deep, front * (0.4 * (gauss(x, y, -0.37, 0.05, 0.2, 0.12) + gauss(x, y, 0.37, 0.05, 0.2, 0.12)) + 0.28 * gauss(x, y, 0, -0.1, 0.13) + 0.16 * (gauss(x, y, -0.5, -0.2, 0.2) + gauss(x, y, 0.5, -0.2, 0.2))));
     if (L.age) for (const at of [-1, 1]) s.lerp(deep, front * 0.5 * L.age * (gauss(x - at * 0.02 + (y + 0.3) * at * 0.5, y, at * 0.33, -0.34, 0.035, 0.18) + 0.6 * gauss(x, y, at * 0.36, -0.06, 0.18, 0.022) + 0.4 * gauss(x, y, 0, 0.5, 0.35, 0.018)));
-    if (k) { s.lerp(bruise, clamp(front * k * (gauss(x, y, 0.4, 0.07, 0.24, 0.2) + (key > 1 ? 0.8 * gauss(x, y, -0.5, -0.33, 0.24) : 0) + (key > 2 ? 0.7 * gauss(x, y, -0.3, 0.45, 0.2) : 0)), 0, 0.9)); const run = clamp(front * (1.6 * gauss(x, y, 0.07, -0.33, 0.045, 0.13) + (key > 1 ? 1.5 * gauss(x + (y - 0.2) * 0.12, y, 0.5, 0.2, 0.04, 0.26) + 1.3 * gauss(x, y, 0.24, -0.6, 0.04, 0.16) : 0)), 0, 1); s.lerp(blood, run); }
+    if (k) { s.lerp(bruise, clamp(front * k * (gauss(x, y, 0.4, 0.07, 0.24, 0.2) + (key > 1 ? 0.8 * gauss(x, y, -0.5, -0.33, 0.24) : 0) + (key > 2 ? 0.7 * gauss(x, y, -0.3, 0.45, 0.2) : 0)), 0, 0.9)); const run = clamp(front * (1.8 * gauss(x, y, 0.08, -0.33, 0.065, 0.13) + (key > 1 ? 1.5 * gauss(x + (y - 0.2) * 0.12, y, 0.5, 0.2, 0.055, 0.26) + 1.3 * gauss(x, y, 0.2, -0.6, 0.055, 0.16) : 0)), 0, 1); s.lerp(blood, run); }
     c.setXYZ(i, s.r, s.g, s.b);
   }
-  c.needsUpdate = true;
+  c.needsUpdate = true; for (const lid of man.lids[1]) lid.material.color.copy(blend_(tone, '#6b2f22', 0.22)).lerp(bruise, k * 0.7);
 }
 const _a = new THREE.Vector3(), _b = new THREE.Vector3();
 function livePrisoner(dt, s, less) {
