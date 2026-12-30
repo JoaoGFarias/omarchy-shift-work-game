@@ -17,3 +17,5 @@ Node 24 or newer, nothing to install. Edit `src/`, then `npm run build`; `index.
 - `npm test`, `npm run coverage`, `npm run browser` (needs `playwright-cli`). `testlib/bots.js` plays the act in ten ways; the tests hold the game to its claim that patience finds more truth and cruelty does not.
 
 It keeps your story and a log on your computer and sends nothing anywhere.
+
+Licensed under the [MIT licence](LICENSE). The frame around the game (menus, input, loop) grew out of Omarchy's game template, also under the MIT licence, with its own notice in `LICENSE-omarchy`.

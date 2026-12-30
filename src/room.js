@@ -11,7 +11,7 @@ const ROOMS = {
   water: { wall: blend_(PALETTE.background, PALETTE.cyan, 0.2).lerp(col(PALETTE.foreground), DARK ? 0.1 : 0.08), low: blend_(PALETTE.background, PALETTE.blue, 0.35).lerp(col('#000000'), DARK ? 0.3 : 0.2), wood: '#5a4632', lamp: '#ffc98a', power: 0.75, flag: PALETTE.cyan },
   carrow: { wall: blend_(PALETTE.background, PALETTE.red, 0.2).lerp(col(PALETTE.foreground), DARK ? 0.08 : 0.06), low: blend_(PALETTE.background, '#3a1d12', 0.75), wood: '#4a2c1c', lamp: '#ffd2a0', power: 1.05, flag: PALETTE.red },
 };
-let dressed = null, dressing, lamp, lampShade, hangs, back, day, bulb, mine_, hands, cup, folder, spots_ = [];
+let dressed = null, dressing, lamp, lampShade, hangs, back, day, face_, bulb, mine_, hands, cup, folder, spots_ = [];
 const plaster = (w, h, base, low) => drawn(w, h, (c, a, b) => {
   c.fillStyle = `#${base.getHexString()}`; c.fillRect(0, 0, a, b); c.fillStyle = `#${low.getHexString()}`; c.fillRect(0, b * 0.58, a, b * 0.42); c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(0, b * 0.575, a, 3);
   let n = 7; const r = () => (n = n * 16807 % 2147483647) / 2147483647;
@@ -56,6 +56,7 @@ function buildRoom() {
   back = new THREE.SpotLight('#ffffff', 1, 12, 0.6, 0.5, 1); back.position.set(1.5, 1.75, 3.5); back.target.position.set(-0.5, 1.35, -2.6); back.castShadow = true; back.shadow.mapSize.set(1024, 1024); back.shadow.bias = -0.0008; back.shadow.normalBias = 0.02; back.shadow.radius = 7; scene.add(back, back.target);
   mine_ = new THREE.Group(); const black = matt('#000000'), body = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.42, 8, 20), black), head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 16), black), hat = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.115, 0.1, 24), black), brim = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.012, 28), black); body.scale.set(1.15, 1, 0.7); body.position.y = 1.06; head.position.y = 1.52; hat.position.y = 1.65; brim.position.y = 1.6; mine_.add(body, head, hat, brim); mine_.position.set(0.98, 0, 2.05); for (const m of mine_.children) m.castShadow = true; scene.add(mine_);
   day = new THREE.PointLight(DARK ? PALETTE.blue : '#ffffff', DARK ? 0.5 : 2.2, 8, 1.4); day.position.set(-1.9, 2.3, 1.2); scene.add(day);
+  face_ = new THREE.PointLight('#ffe9cf', 0.2, 1.6, 1.2); face_.position.set(0.12, 1.02, -0.18); scene.add(face_);      // what the table throws back into a face
   buildHands();
   const drop = new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), red = matt('#5d0a0c', 0.25); for (const [x, z, r] of [[0.05, -0.2, 0.016], [0.1, -0.13, 0.009], [-0.03, -0.1, 0.02], [0.16, -0.24, 0.012], [-0.12, -0.18, 0.008], [0.02, -0.02, 0.011], [0.21, -0.1, 0.007], [-0.07, -0.26, 0.024]]) { const m = new THREE.Mesh(drop, red); m.position.set(x, TOP + 0.0015, z); m.scale.set(r, 1, r * 1.25); m.visible = false; scene.add(m); spots_.push(m); }
 }
@@ -69,7 +70,7 @@ function buildHands() {
   }
   hands.skin = skin; hands.clean = skin.color.clone();
   cup = new THREE.Group(); const tin = matt(blend_(PALETTE.foreground, '#8a9098', 0.6), 0.35, { metalness: 0.4, side: THREE.DoubleSide }); const wall = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.032, 0.08, 28, 1, true), tin), wet = new THREE.Mesh(new THREE.CircleGeometry(0.034, 24).rotateX(-Math.PI / 2), matt('#3a4a52', 0.1)), ear = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.005, 10, 24), tin); wall.position.y = 0.04; wet.position.y = 0.062; ear.position.set(0.042, 0.042, 0); wall.castShadow = true; cup.add(wall, wet, ear); cup.position.set(0.5, TOP, 0.12); scene.add(cup);
-  folder = new THREE.Group(); block(folder, matt('#b59a68', 0.9), 0, 0.006, 0, 0.27, 0.012, 0.36); for (let i = 0; i < 3; i++) { const p = block(folder, matt(blend_('#ece7d8', PALETTE.background, i * 0.03), 0.95), 0.006 * i, 0.014 + i * 0.002, 0.004 * i, 0.235, 0.002, 0.32); p.rotation.y = (i - 1) * 0.05; } const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.14, 12), matt('#14161c', 0.3)); pen.rotation.set(0, 0.7, Math.PI / 2); pen.position.set(0.02, 0.026, 0.02); folder.add(pen); folder.position.set(-0.13, TOP, 0.2); folder.rotation.y = 0.12; scene.add(folder);
+  folder = new THREE.Group(); block(folder, matt('#b59a68', 0.9), 0, 0.006, 0, 0.27, 0.012, 0.36); for (let i = 0; i < 3; i++) { const p = block(folder, matt(blend_('#a9a392', PALETTE.background, i * 0.03), 0.95), 0.006 * i, 0.014 + i * 0.002, 0.004 * i, 0.235, 0.002, 0.32); p.rotation.y = (i - 1) * 0.05; } const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.14, 12), matt('#14161c', 0.3)); pen.rotation.set(0, 0.7, Math.PI / 2); pen.position.set(0.02, 0.026, 0.02); folder.add(pen); folder.position.set(-0.13, TOP, 0.2); folder.rotation.y = 0.12; scene.add(folder);
 }
 // Where your hands go for each way of asking: [x, y above the table, z, turn, tilt, curl] for left and right.
 const REST = [[-0.24, 0.035, 0.33, 0.25, 0, 0.35], [0.2, 0.035, 0.33, -0.3, 0, 0.45]];
@@ -82,7 +83,7 @@ function moveHands(dt, less) {
   act.t += dt; const busy = act.t < SECONDS_, blow = busy && act.way === 'pain', k = busy && !blow && act.way ? Math.sin(Math.min(1, act.t / SECONDS_) * Math.PI) ** 0.6 : 0;
   hands.forEach((h, i) => {
     const rest = REST[i], to = HANDS[act.way]?.[i] ?? rest, p = rest.map((v, n) => v + (to[n] - v) * k), f = h.userData.fingers;
-    if (blow && i === 1 && !less) { const t = (act.t % 0.6) / 0.6, out = act.t < 1.2 ? t < 0.35 ? -0.25 * t / 0.35 : t < 0.5 ? -0.25 + 1.25 * (t - 0.35) / 0.15 : 1 - (t - 0.5) / 0.5 : 0; p[0] = 0.32 - 0.24 * out; p[1] = 0.34 + 0.1 * out; p[2] = 0.3 - 0.72 * Math.max(-0.3, out); p[3] = 0.2; p[4] = 0.1; p[5] = 1.5; }
+    if (blow && i === 1 && !less) { const t = (act.t % 0.6) / 0.6, out = act.t < 1.2 ? t < 0.35 ? -0.25 * t / 0.35 : t < 0.5 ? -0.25 + 1.25 * (t - 0.35) / 0.15 : 1 - (t - 0.5) / 0.5 : 0; p[0] = 0.36 - 0.24 * out; p[1] = 0.3 + 0.17 * out; p[2] = 0.3 - 0.84 * Math.max(-0.3, out); p[3] = 0.5; p[4] = 0.5; p[5] = 1.5; }
     const s = calm() ? 30 : blow ? 40 : 11; h.position.set(near_(h.position.x, p[0], s, dt), near_(h.position.y, TOP + p[1], s, dt), near_(h.position.z, p[2], s, dt)); h.rotation.set(p[4] + 0.12, near_(h.rotation.y, p[3], s, dt), 0);
     f.forEach((r, n) => { const c = p[5] * (n === 4 ? 0.4 : 1); r.rotation.x = near_(r.rotation.x, -c * 0.8, s, dt); r.userData.joint.rotation.x = r.rotation.x * 1.2; });
   });

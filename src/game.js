@@ -7,7 +7,7 @@ const flow = lines => sentences(lines.map(line => line.replace(/([.!?。！？�
 const gameOptions = row => row(say('pics'), [say('picsFull'), say('picsLess')], toned ? 1 : 0, n => tone(n === 1));
 function tone(on) { toned = on; saved.set('toned', on); }
 
-function build() { buildGlow(0.28, 0.85); buildRoom(); dressRoom('bureau'); seat('ilen'); man.group.visible = false; buildDesk(); }
+function build() { buildGlow(0.18, 0.95); buildRoom(); dressRoom('bureau'); seat('ilen'); man.group.visible = false; buildDesk(); }
 function resized() { camera.fov = 40; camera.updateProjectionMatrix(); fitPixels(); }
 // The prisoner sits in the part of the window that the file leaves free.
 function aim(dt) {
@@ -96,7 +96,7 @@ function go(text) {
   if (what === 'order') { const did = last.what === 'died' ? 'harl' : last.what; said_ = [say(s.order === 'obey' ? 's_obey' : `s_${did}`, { who }), last.what === 'died' ? say('died', { who }) : '']; busyFor = 1.5; act.t = 0; act.struck = 0; act.way = s.order === 'obey' || s.harl ? 'pain' : null; act.other = s.harl; urge(flow(said_)); }
   if (what === 'more') { said_ = [say('moreSays'), '']; urge(say('moreSays')); }
   if (what === 'sign') { noise(0.25, 0.06, 3500); }
-  if (before === 'brief') { seat(def.who); man.group.visible = true; asking = wayAt = 0; act.way = null; dripped = 0; for (const m of spots_) m.visible = false; said_ = ['', say(`o_${def.id}`)]; walk(4); tell(flow([said_[1], say('turns', { n: s.turns }), ...signsOf(s)])); }
+  if (before === 'brief') { seat(def.who); man.group.visible = true; cup.userData.given = 0; asking = wayAt = 0; act.way = null; dripped = 0; for (const m of spots_) m.visible = false; said_ = ['', say(`o_${def.id}`)]; walk(4); tell(flow([said_[1], say('turns', { n: s.turns }), ...signsOf(s)])); }
   if (tale.phase === 'night') man.group.visible = false;
   if (tale.phase === 'end') { room_ = 'water'; keepStory(); log('info', 'story', tally(tale)); }
   if (busyFor) act.other ??= false; paint(); if (!shownCard && before !== 'room') $('ways').children[wayAt].focus({ preventScroll: true });
@@ -148,7 +148,7 @@ function draw(dt) {
   if (document.activeElement === document.body && state === 'playing' && !busyFor) { if (shownCard) $('card').focus({ preventScroll: true }); else $('ways').children[wayAt].focus({ preventScroll: true }); }
   dressRoom(state === 'title' && tale.phase === 'brief' ? 'bureau' : room_); const s = aim(dt) ?? { fear: 40, trust: 20, strength: 80, blows: 0, harl: false, died: false }; moveHands(dt, toned || act.other);
   // The light: a lamp that sways a little when the table is struck, and that goes out during a beating if the pictures are toned down.
-  const out = toned && act.way === 'pain' && act.t < SECONDS_ ? 0 : 1; dim = calm() ? out : THREE.MathUtils.damp(dim, out, 7, dt); lamp.intensity = ROOMS[dressed].power * (DARK ? 11 : 9) * dim; back.intensity = (DARK ? 7 : 4) * dim; day.intensity = (DARK ? 0.5 : 2.2) * (0.25 + 0.75 * dim); hangs.rotation.z = calm() ? 0 : Math.sin(performance.now() / 1300) * 0.006 + man.hit * 0.02;
-  const drink = act.way === 'kindness' && act.t < SECONDS_ ? Math.min(1, act.t / 0.8) : cup.userData.given ?? 0; cup.userData.given = drink; cup.position.set(0.5 - drink * 0.28, TOP, 0.12 - drink * 0.3); hands.skin.color.copy(hands.clean).lerp(col('#6d0b0e'), !toned && s.blows ? 0.4 : 0);
+  const out = toned && act.way === 'pain' && act.t < SECONDS_ ? 0 : 1; dim = calm() ? out : THREE.MathUtils.damp(dim, out, 7, dt); lamp.intensity = ROOMS[dressed].power * (DARK ? 8.5 : 8) * dim; back.intensity = (DARK ? 7 : 4) * dim; day.intensity = (DARK ? 0.5 : 2.2) * (0.25 + 0.75 * dim); face_.intensity = (DARK ? 0.32 : 0.25) * dim; hangs.rotation.z = calm() ? 0 : Math.sin(performance.now() / 1300) * 0.006 + man.hit * 0.02;
+  const drink = act.way === 'kindness' && act.t < SECONDS_ ? Math.min(1, act.t / 0.8) : cup.userData.given ?? 0; cup.userData.given = drink; cup.position.set(0.5 - drink * 0.5, TOP, 0.12 - drink * 0.33); hands.skin.color.copy(hands.clean).lerp(col('#6d0b0e'), !toned && s.blows ? 0.4 : 0);
   man.group.visible = tale.session !== null && tale.phase !== 'night' && tale.phase !== 'end' && tale.phase !== 'brief'; mine_.visible = tale.phase !== 'end'; if (man.group.visible) livePrisoner(dt, s, toned);
 }
