@@ -1,0 +1,115 @@
+// Shift Work: owners, people, cases and chapters as data, and the story as a chain of moves. The words are in words.js, under
+// keys made from the ids here: q_<case>_<question>, a_..._<answer>, c_... (what came of signing it), f_... (the paper in the file).
+// A story is its seed and its moves. Playing them again gives the same story, so that is all a saved game holds.
+// build.mjs puts this file into index.html without the word `export`.
+import { WAY_NAMES, answerOrder, ask, canCheck, check, latest, moreTime, newSession, ordered } from './session.js';
+
+// Later add-ons put another chapter here, with its own cases and rooms. `needs`: a chapter whose finished story it reads.
+export const CHAPTERS = [{ id: 'base', cases: ['courier', 'printer', 'watchman', 'doctor'], ends: ['burn', 'keep'], next: 'water' }];
+export const OWNERS = ['bureau', 'water', 'carrow'];
+// nerves: how fast fear rises. frail: how much more each blow takes. keen: how likely they see through a trick.
+export const PEOPLE = {
+  ilen: { age: 31, fear: 45, trust: 15, strength: 80, nerves: 1.3, frail: 1, keen: 0.15 },
+  oda: { age: 52, fear: 20, trust: 5, strength: 70, nerves: 0.7, frail: 1.7, keen: 0.6 },
+  casp: { age: 24, fear: 55, trust: 25, strength: 90, nerves: 1.2, frail: 1, keen: 0.05 },
+  sela: { age: 45, fear: 25, trust: 10, strength: 75, nerves: 0.8, frail: 1.1, keen: 0.5 },
+};
+// asks: answer 0 is the truth, 1 what the owner wants, 2 the cover story. proof: a paper that fits or contradicts answers.
+// echo: an earlier question whose answers mean the same. hit: how many people are harmed if that answer is signed.
+// dooms: the answer that costs the prisoner's own life. order: after how many turns the owner rings.
+export const CASES = {
+  courier: { id: 'courier', who: 'ilen', owner: 'bureau', turns: 8, asks: [
+    { id: 'from', proof: { against: [2] }, hit: [0, 1, 11] },
+    { id: 'to', proof: { fits: [0] }, hit: [0, 9, 0] },
+  ] },
+  printer: { id: 'printer', who: 'oda', owner: 'bureau', turns: 9, asks: [
+    { id: 'wrote', proof: { fits: [0] }, hit: [0, 1, 0] },
+    { id: 'press', proof: { against: [2] }, hit: [0, 1, 0] },
+    { id: 'carts', proof: { against: [2] }, hit: [0, 14, 0] },
+  ] },
+  watchman: { id: 'watchman', who: 'casp', owner: 'bureau', turns: 9, order: 4, asks: [
+    { id: 'fire', proof: { against: [1, 2] }, hit: [0, 1, 0], dooms: 1 },
+    { id: 'gate', proof: { against: [2] }, echo: { id: 'courier', q: 0 }, hit: [0, 4, 0] },
+    { id: 'store', proof: { against: [1] }, echo: { id: 'printer', q: 2 }, hit: [0, 0, 0] },
+  ] },
+  doctor: { id: 'doctor', who: 'sela', owner: 'bureau', turns: 10, order: 3, asks: [
+    { id: 'treated', proof: { fits: [0], against: [2] }, hit: [0, 3, 0] },
+    { id: 'where', proof: { fits: [0], against: [2] }, hit: [1, 6, 0] },
+    { id: 'sent', echo: { id: 'watchman', q: 1 }, hit: [0, 0, 0] },
+  ] },
+};
+const chapterOf = t => CHAPTERS.find(c => c.id === t.chapter);
+export const caseOf = t => CASES[chapterOf(t).cases[t.at]], personOf = t => PEOPLE[caseOf(t).who];
+
+// phase: brief (the demand), room (the session), report (what to sign), after (what came of it), night (the last choice), end.
+export const newTale = (seed, chapter = 'base') => ({ chapter, seed, luck: seed, moves: [], at: 0, phase: 'brief', session: null, report: [], standing: 0, files: [], end: null });
+function roll(t) {
+  t.luck = (t.luck + 0x6d2b79f5) >>> 0;
+  let v = Math.imul(t.luck ^ (t.luck >>> 15), t.luck | 1);
+  v ^= v + Math.imul(v ^ (v >>> 7), v | 61);
+  return ((v ^ (v >>> 14)) >>> 0) / 4294967296;
+}
+// What an earlier prisoner said about something, as it stands in the file.
+export const earlier = t => ({ id, q }) => { const f = t.files.find(file => file.id === id); return f ? f.heard.findLast(h => h.q === q) ?? null : null; };
+
+// Every move that is possible now. A move is a short text, so that a story can be saved as a list of them.
+export function moves(t) {
+  const s = t.session;
+  if (t.phase === 'brief' || t.phase === 'after') return ['go'];
+  if (t.phase === 'night') return chapterOf(t).ends;
+  if (t.phase === 'end') return [];
+  if (t.phase === 'report') return [...caseOf(t).asks.flatMap((_, q) => [...new Set(s.heard.filter(h => h.q === q).map(h => h.answer))].map(a => `write:${q}:${a}`).concat(`write:${q}:-`)), 'sign'];
+  if (s.died) return ['close'];
+  if (ordered(s, caseOf(t))) return ['order:obey', 'order:refuse', 'order:stall'];
+  if (s.turns === 0) return s.late ? ['close'] : ['more', 'close'];
+  return [...caseOf(t).asks.flatMap((_, q) => [...WAY_NAMES.map(way => `ask:${q}:${way}`), ...canCheck(s, q) ? [`check:${q}`] : []]), 'close'];
+}
+export function move(t, text) {
+  if (!moves(t).includes(text)) throw Error(`not possible now: ${text}`);
+  t.moves.push(text);
+  const [what, a, b] = text.split(':'), q = Number(a), def = t.phase === 'night' ? null : caseOf(t), s = t.session, luck = () => roll(t);
+  if (what === 'go') {
+    if (t.phase === 'brief') { t.session = newSession(def, personOf(t)); t.phase = 'room'; }
+    else if (++t.at < chapterOf(t).cases.length) t.phase = 'brief';
+    else { t.at--; t.phase = 'night'; }
+  }
+  if (what === 'ask') ask(s, def, personOf(t), q, b, luck);
+  if (what === 'check') check(s, def, q, earlier(t));
+  if (what === 'order') t.standing += answerOrder(s, personOf(t), a, t.standing, luck);
+  if (what === 'more') { moreTime(s); t.standing--; }
+  // Until you change it, the report holds the last thing said, whatever it is worth.
+  if (what === 'close') { t.report = def.asks.map((_, n) => latest(s, n)?.answer ?? null); t.phase = 'report'; }
+  if (what === 'write') t.report[q] = b === '-' ? null : Number(b);
+  if (what === 'sign') sign(t, def, s);
+  if (what === 'burn' || what === 'keep') { t.end = what; t.phase = 'end'; }
+  return s?.last;
+}
+// The owner likes to hear what it wants, true or not. It likes an empty line least.
+function sign(t, def, s) {
+  const broke = s.heard.some(h => h.sealed && h.answer === t.report[h.q]), doomed = !s.died && def.asks.some((x, q) => x.dooms !== undefined && x.dooms === t.report[q]);
+  for (const answer of t.report) t.standing += answer === 1 ? 1 : answer === null ? -1 : 0;
+  if (s.died) t.standing--;
+  t.files.push({ id: def.id, who: def.who, heard: s.heard, report: [...t.report], used: s.used, late: s.late, blows: s.blows, threats: s.threats, order: s.order, harl: s.harl, died: s.died, doomed, broke, hit: def.asks.reduce((sum, x, q) => sum + (x.hit[t.report[q]] ?? 0), 0), memory: s.died || doomed ? 'dead' : s.blows || s.threats > 1 ? 'hurt' : broke ? 'broken' : 'fair' });
+  t.phase = 'after';
+}
+// 0: they are angry with you, 1: they are watching, 2: they are pleased.
+export const favour = t => t.standing <= -3 ? 0 : t.standing < 3 ? 1 : 2;
+
+// Saved games. A save that does not hold up when it is played again is thrown away.
+export const keep = t => ({ v: 1, chapter: t.chapter, seed: t.seed, moves: t.moves });
+export function restore(raw) {
+  try {
+    if (raw.v !== 1) return null;
+    const t = newTale(raw.seed, raw.chapter);
+    for (const m of raw.moves) move(t, m);
+    return t;
+  } catch { return null; }
+}
+// A finished story, in a form that a later chapter can read without knowing these rules: what was said and how it was got,
+// what you signed, and what became of each person.
+export const record = t => ({ v: 1, chapter: t.chapter, seed: t.seed, moves: t.moves, end: t.end, standing: t.standing, next: chapterOf(t).next, files: t.files.map(f => ({ ...f, asks: CASES[f.id].asks.map(x => x.id), heard: f.heard.map(h => ({ ...h, true: h.answer === 0 })) })) });
+// The numbers in the last account.
+export function tally(t) {
+  const said = t.files.flatMap(f => f.heard), rough = said.filter(h => h.way === 'pain' || h.way === 'threat'), calm = said.filter(h => h.way !== 'pain' && h.way !== 'threat'), right = list => list.filter(h => h.answer === 0).length;
+  return { hit: t.files.reduce((sum, f) => sum + f.hit, 0), dead: t.files.filter(f => f.memory === 'dead').length, rough: rough.length, roughTrue: right(rough), calm: calm.length, calmTrue: right(calm) };
+}

@@ -1,0 +1,24 @@
+{
+  "name": "omarchy-shift-work-game",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "WTFPL",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/build.mjs --check && node --test",
+    "coverage": "node --test --experimental-test-coverage --test-coverage-include=src/session.js --test-coverage-include=src/story.js --test-coverage-include=src/shared/kit.js --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100",
+    "mutation": "bash scripts/mutation.sh",
+    "check": "npm test && npm run coverage && npm run mutation",
+    "browser": "bash scripts/browser.sh"
+  },
+  "mutation": {
+    "src/session.js": [ "test/session.test.js", "test/story.test.js" ],
+    "src/story.js": [
+      "test/story.test.js"
+    ],
+    "src/shared/kit.js": [
+      "test/kit.test.js"
+    ]
+  }
+}

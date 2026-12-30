@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shift Work</title>
+<meta name="description" content="A dark story for adults: one interrogation room, three owners, and what you did in it">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--background); color: var(--foreground); font-family: ui-monospace, "JetBrainsMono Nerd Font", monospace; }
+  canvas { display: block; }
+  .screen { position: fixed; inset: 0; display: none; place-items: center; text-align: center; pointer-events: none; background: color-mix(in srgb, var(--background) 45%, transparent); }
+  .screen.show { display: grid; }
+  .screen > div { padding: 28px 44px; border-radius: 14px; background: color-mix(in srgb, var(--background) 88%, transparent); border: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent); }
+  .screen button, .screen [data-click] { pointer-events: auto; }
+  .screen h1 { margin: 0 0 16px; font-size: 64px; letter-spacing: 4px; color: var(--accent); }
+  .screen p { margin: 8px 0; font-size: 18px; }
+  .key { color: var(--accent); }
+  .dim { color: color-mix(in srgb, var(--foreground) 55%, var(--background)); }
+  button { font: inherit; padding: 8px 14px; border-radius: 6px; cursor: pointer; background: color-mix(in srgb, var(--foreground) 9%, var(--background)); border: 1px solid; }
+  button:disabled { opacity: .5; cursor: default; } [hidden] { display: none !important; }
+  .screen h1 { letter-spacing: 6px; margin-bottom: 6px; } .screen h2 { font-size: 15px; font-weight: 400; margin: 18px 0 6px; } .row { display: flex; gap: 10px; margin: 13px 0; } .row .on { outline: 2px solid var(--accent); }
+  #help table { margin: 12px auto; border-spacing: 20px 6px; font-size: 17px; text-align: left; } #chapters button { text-align: left; border-left: 5px solid var(--accent); } #chapters small { display: block; font-size: 14px; }
+  #herald { position: fixed; left: 50%; top: 60px; transform: translateX(-50%); padding: 9px 22px; border-radius: 6px; font-size: 18px; opacity: 0; pointer-events: none; background: var(--background); border: 1px solid; } #herald.show { opacity: 1; }
+  #desk { position: fixed; inset: 0; visibility: hidden; font-size: 16px; line-height: 1.42; } .playing #desk { visibility: visible; } #desk p { margin: 0; } #desk h2, #desk h3 { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: 2px; color: var(--soft); }
+  #bar { position: absolute; left: 16px; top: 14px; right: calc(var(--side) + 32px); display: flex; flex-wrap: wrap; gap: 8px; } #bar > * { padding: 4px 11px; border-radius: 6px; } #bar > *, #file, #talk { background: color-mix(in srgb, var(--background) 90%, transparent); } #turns.few { color: var(--red-text); font-weight: 700; }
+  #desk { --side: min(35vw, 430px); } #file { position: absolute; right: 16px; top: 14px; bottom: 14px; width: var(--side); box-sizing: border-box; padding: 14px 16px; overflow-y: auto; border-radius: 6px; border-top: 4px solid var(--edge); display: flex; flex-direction: column; gap: 9px; }
+  #asks { display: grid; gap: 7px; } #asks button { text-align: left; padding: 8px 11px; } #asks button[aria-pressed=true] { border-color: var(--bright); outline: 1px solid var(--bright); border-left-width: 6px; } #asks .said { display: block; margin-top: 3px; font-size: 15px; } #asks .marks { display: block; font-size: 13px; color: var(--soft); } #asks .marks b { color: var(--red-text); }
+  #papers p { padding: 8px 10px; margin-bottom: 7px; border-left: 3px solid var(--edge); background: color-mix(in srgb, var(--foreground) 6%, transparent); font-size: 15px; }
+  #talk { position: absolute; left: 16px; right: calc(var(--side) + 32px); bottom: 14px; box-sizing: border-box; padding: 13px 16px; border-radius: 6px; max-height: 62vh; overflow-y: auto; } #did { color: var(--soft); } #says { font-size: 19px; min-height: 2.8em; white-space: pre-line; } #hint { min-height: 1.4em; color: var(--soft); font-size: 15px; margin: 6px 0 !important; }
+  #ways { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; } #ways button { flex: 1 1 auto; } #ways button b { font-weight: 400; font-size: 13px; margin-right: 5px; } #ways button.on { border-color: var(--bright); outline: 2px solid var(--bright); }
+  #card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(92vw, 760px); max-height: 92vh; box-sizing: border-box; padding: 26px 34px; overflow-y: auto; border-radius: 6px; border: 1px solid var(--edge); border-top: 5px solid var(--edge); background: color-mix(in srgb, var(--background) 96%, transparent); outline: none; } #desk.carded > :not(#card) { visibility: hidden; }
+  #card h2 { font-size: 27px; color: var(--text); letter-spacing: 1px; margin: 2px 0 12px; } #card-over { color: var(--soft); font-size: 14px; } #card-text p, #card-text ul { margin: 0 0 12px !important; } #card-text ul { padding-left: 1.3em; } #card-text h3 { margin: 18px 0 7px; } #card-text .said { border-left: 3px solid var(--edge); padding-left: 11px; font-size: 15px; } #card-text .false { border-left-style: dashed; }
+  #card-picks { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 14px; } #card-picks h3 { flex-basis: 100%; margin-top: 8px !important; } #card-picks .line { flex-basis: 100%; text-align: left; } #card-picks [aria-pressed=true] { border-color: var(--bright); outline: 1px solid var(--bright); } #card-picks [aria-pressed=true]::before { content: "✓ "; }
+  @media (max-width: 760px), (max-height: 560px) { #desk { font-size: 13px; --side: 38vw; } #says { font-size: 14px; min-height: 0; } button { font-size: 13px !important; padding: 4px 8px !important; } #asks .said, #papers p, #hint { font-size: 12.5px; } #card { padding: 12px 16px; } #card h2 { font-size: 18px; margin-bottom: 6px; } #file, #talk { padding: 8px 9px; } }
+</style>
+<!-- three.js 0.180 and its bloom passes, as one global THREE. Game Vibes keeps
+     three.min.js beside the games, since a page opened from a file can load a
+     script next to it but not a module. -->
+<script src="../three.min.js"></script>
+</head>
+<body>
+<div id="old" hidden><span id="score"></span><span id="best"></span></div>
+<div id="herald" aria-hidden="true"></div>
+
+<main id="desk">
+  <header id="bar"><strong id="who"></strong><span id="turns"></span><span id="signs"></span></header>
+  <section id="file" aria-labelledby="file-name">
+    <h2 id="file-name" data-say="file"></h2>
+    <div id="asks" role="group"></div>
+    <h3 data-say="papers"></h3>
+    <div id="papers"></div>
+    <button id="check"></button>
+  </section>
+  <section id="talk">
+    <p id="did"></p>
+    <p id="says"></p>
+    <div id="ways" role="group"></div>
+    <p id="hint"></p>
+    <button id="end-it"></button>
+  </section>
+  <section id="card" hidden role="dialog" aria-labelledby="card-name" tabindex="-1">
+    <p id="card-over"></p><h2 id="card-name"></h2><div id="card-text"></div><div id="card-picks"></div>
+  </section>
+</main>
+
+<div id="title" class="screen show"><div>
+  <h1 data-say="title"></h1>
+  <p data-say="goal"></p>
+  <h2 class="dim" data-say="chapters"></h2>
+  <div id="chapters"></div>
+  <p id="old-story"><button id="resume" data-say="goOn"></button> <button id="fresh" data-say="fresh"></button></p>
+  <p><button id="begin" class="plain" data-say="begin"></button></p>
+  <p class="dim"><button id="to-options" class="plain" data-say="optionsKey"></button></p>
+</div></div>
+
+<div id="paused" class="screen"><div>
+  <h1 data-say="paused"></h1>
+  <p><button id="go-on" class="plain" data-say="resumeKey"></button></p>
+  <p><button id="to-options-too" class="plain" data-say="optionsKey"></button></p>
+  <p class="leave"><button id="leave" class="plain" data-say="leave"></button></p>
+</div></div>
+
+<div id="over" class="screen"><div>
+  <h1 id="over-title"></h1>
+  <p id="over-detail"></p>
+  <p id="over-best"></p>
+  <button id="again" class="plain" data-say="again"></button>
+</div></div>
+
+<div id="help" class="screen"><div>
+  <h1 data-say="controls"></h1>
+  <table>
+    <tr><td class="key">← →</td><td data-say="kWays"></td></tr>
+    <tr><td class="key">↑ ↓</td><td data-say="kLines"></td></tr>
+    <tr><td class="key" data-say="space"></td><td data-say="kDo"></td></tr>
+    <tr><td class="key">1 – 7</td><td data-say="kNumbers"></td></tr>
+    <tr><td class="key">C</td><td data-say="kCheck"></td></tr>
+    <tr><td class="key">E</td><td data-say="kEnd"></td></tr>
+    <tr><td class="key">I</td><td data-say="kInfo"></td></tr>
+    <tr><td class="key">Esc / P</td><td data-say="kPause"></td></tr>
+    <tr><td class="key">M</td><td data-say="kMute"></td></tr>
+    <tr><td class="key">O</td><td data-say="kOptions"></td></tr>
+  </table>
+  <p class="dim" data-say="close"></p>
+</div></div>
+
+<script type="module">
+
+// =============================================================================
+// SETTINGS — change these.
+// NAME namespaces saved data. PALETTE is the desktop's theme, which Game Vibes hands the game
+// as it opens; the colours written here only stand in without one, so leave them and take
+// every colour in the game from PALETTE.
+// =============================================================================
+const NAME = 'shift-work';
+const PALETTE = themed({
+  mode: 'dark',
+  background: '#1a1b26', foreground: '#a9b1d6', accent: '#7aa2f7', muted: '#414868',
+  red: '#f7768e', green: '#9ece6a', yellow: '#e0af68', blue: '#7aa2f7', magenta: '#ad8ee6', cyan: '#449dab', orange: '#eb927b',
+});
+const BEST_IS = 'higher', formatScore = () => '';      // nobody keeps a score of this
+const KEY_REPEAT = false;
+
+const ACTIONS = {
+  left: ['ArrowLeft', 'a'], right: ['ArrowRight', 'd'], up: ['ArrowUp', 'w'], down: ['ArrowDown', 's'],
+  action: ['Space', 'Enter'], pause: ['Escape', 'p'], leave: ['q'], mute: ['m'], help: ['/', '?'], options: ['o'],
+  info: ['i'], check: ['c'], end: ['e'], fresh: ['n'],
+};
+const PAD = { 2: 'c', 3: 'e', 4: 'i', 8: '?' };      // what a gamepad's other buttons press
+
+// @include shared/kit.js
+// @include words.js
+// @include shared/words.js
+// @include shared/log.js
+// @include shared/base.js
+// @include shared/aid.js
+// @include session.js
+// @include story.js
+// @include shared/effects.js
+// @include room.js
+// @include prisoner.js
+// @include game.js
+// @include shared/loop.js
+</script>
+</body>
+</html>

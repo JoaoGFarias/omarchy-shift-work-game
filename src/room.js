@@ -1,0 +1,89 @@
+// ---- The room: one room, dressed by whoever owns it, and your own two hands. Add-ons put another entry in ROOMS. ----
+const DARK = PALETTE.mode === 'dark', col = c => new THREE.Color(c), blend_ = (a, b, k) => col(a).lerp(col(b), k), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), near_ = (from, to, speed, dt) => calm() ? to : THREE.MathUtils.damp(from, to, speed, dt);
+const matt = (color, rough = 0.85, more = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, ...more });
+const block = (parent, m, x, y, z, a, b, c, shade = true) => { const o = new THREE.Mesh(BOX_, m); o.position.set(x, y, z); o.scale.set(a, b, c); o.castShadow = shade; o.receiveShadow = true; parent.add(o); return o; };
+const turned = (parent, m, x, y, z, r, h, r2 = r) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, h, 28), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; parent.add(o); return o; };
+const BOX_ = new THREE.BoxGeometry(1, 1, 1), TOP = 0.76;
+const drawn = (w, h, paint) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; paint(cv.getContext('2d'), w, h); const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; return map; };
+// The light in dark themes comes from the lamp; in light themes it is a grey day and the lamp helps.
+const ROOMS = {
+  bureau: { wall: blend_(PALETTE.background, PALETTE.blue, 0.16).lerp(col(PALETTE.foreground), DARK ? 0.12 : 0.1), low: blend_(PALETTE.background, PALETTE.green, 0.3).lerp(col('#000000'), DARK ? 0.25 : 0.2), wood: '#6b5037', lamp: '#fff1d8', power: 1, flag: PALETTE.blue },
+  water: { wall: blend_(PALETTE.background, PALETTE.cyan, 0.2).lerp(col(PALETTE.foreground), DARK ? 0.1 : 0.08), low: blend_(PALETTE.background, PALETTE.blue, 0.35).lerp(col('#000000'), DARK ? 0.3 : 0.2), wood: '#5a4632', lamp: '#ffc98a', power: 0.75, flag: PALETTE.cyan },
+  carrow: { wall: blend_(PALETTE.background, PALETTE.red, 0.2).lerp(col(PALETTE.foreground), DARK ? 0.08 : 0.06), low: blend_(PALETTE.background, '#3a1d12', 0.75), wood: '#4a2c1c', lamp: '#ffd2a0', power: 1.05, flag: PALETTE.red },
+};
+let dressed = null, dressing, lamp, lampShade, hangs, back, day, bulb, mine_, hands, cup, folder, spots_ = [];
+const plaster = (w, h, base, low) => drawn(w, h, (c, a, b) => {
+  c.fillStyle = `#${base.getHexString()}`; c.fillRect(0, 0, a, b); c.fillStyle = `#${low.getHexString()}`; c.fillRect(0, b * 0.58, a, b * 0.42); c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(0, b * 0.575, a, 3);
+  let n = 7; const r = () => (n = n * 16807 % 2147483647) / 2147483647;
+  for (let i = 0; i < 90; i++) { const x = r() * a, y = r() * b, s = 20 + r() * 90, g = c.createRadialGradient(x, y, 0, x, y, s); g.addColorStop(0, r() < 0.6 ? 'rgba(0,0,0,.09)' : 'rgba(255,255,255,.05)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - s, y - s, s * 2, s * 2); }
+  c.strokeStyle = 'rgba(0,0,0,.28)'; for (let i = 0; i < 7; i++) { let x = r() * a, y = r() * b * 0.5; c.lineWidth = 1 + r(); c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 7; k++) c.lineTo(x += (r() - 0.5) * 34, y += r() * 26); c.stroke(); }
+});
+function dressRoom(owner) {
+  if (dressed === owner) return; dressed = owner; if (dressing) scene.remove(dressing);
+  const R = ROOMS[owner], g = dressing = new THREE.Group(), wood = matt(R.wood, 0.6), dark = matt(blend_(R.wood, '#000000', 0.5), 0.6), metal = matt(blend_(PALETTE.foreground, '#30343c', 0.65), 0.4, { metalness: 0.5 }), brass = matt('#a8803a', 0.35, { metalness: 0.6 });
+  const wallAt = (w, x, z, turn) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 2.9), matt('#ffffff', 0.95, { map: plaster(1024, 620, R.wall, R.low) })); m.position.set(x, 1.45, z); m.rotation.y = turn; m.receiveShadow = true; g.add(m); };
+  wallAt(5.2, 0, -2.6, 0); wallAt(6.4, -2.6, 0.6, Math.PI / 2); wallAt(6.4, 2.6, 0.6, -Math.PI / 2);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 6.4).rotateX(-Math.PI / 2), matt('#ffffff', 0.7, { map: drawn(512, 640, (c, a, b) => { for (let y = 0; y < 10; y++) for (let x = 0; x < 8; x++) { c.fillStyle = `#${blend_(PALETTE.background, PALETTE.foreground, (x + y) % 2 ? 0.2 : 0.3).lerp(col('#000000'), DARK ? 0.35 : 0.25).getHexString()}`; c.fillRect(x * a / 8, y * b / 10, a / 8 - 1, b / 10 - 1); } }) })); floor.position.z = 0.6; floor.receiveShadow = true; g.add(floor);
+  const roof = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 6.4).rotateX(Math.PI / 2), matt(R.wall)); roof.position.set(0, 2.9, 0.6); g.add(roof);
+  turned(g, metal, 0.95, 0.004, -0.9, 0.13, 0.012);                                               // the drain
+  // The door, with a small window to the corridor.
+  block(g, dark, -1.55, 1.05, -2.57, 1.02, 2.14, 0.06); block(g, wood, -1.55, 1.04, -2.54, 0.88, 2.04, 0.06); const pane = block(g, new THREE.MeshBasicMaterial({ color: blend_(R.lamp, PALETTE.background, 0.35) }), -1.55, 1.62, -2.5, 0.26, 0.2, 0.02, false); pane.castShadow = false; for (const x of [-0.07, 0, 0.07]) block(g, dark, -1.55 + x, 1.62, -2.485, 0.012, 0.2, 0.012); const knob = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 12), brass); knob.position.set(-1.2, 1, -2.47); g.add(knob);
+  // The table.
+  block(g, wood, 0, TOP - 0.025, 0, 1.7, 0.05, 0.86); for (const [x, z] of [[-0.78, -0.36], [0.78, -0.36], [-0.78, 0.36], [0.78, 0.36]]) block(g, dark, x, 0.36, z, 0.06, 0.72, 0.06); block(g, dark, 0, TOP - 0.1, -0.38, 1.56, 0.1, 0.03);
+  if (owner === 'bureau') {
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.15), matt('#ffffff', 0.9, { map: drawn(256, 368, (c, a, b) => { c.fillStyle = R.flag; c.fillRect(0, 0, a, b); c.fillStyle = PALETTE.background; c.fillRect(a * 0.36, 0, a * 0.28, b); c.strokeStyle = R.flag; c.lineWidth = 12; c.beginPath(); c.arc(a / 2, b * 0.36, 22, 0, 7); c.moveTo(a / 2, b * 0.36 + 22); c.lineTo(a / 2, b * 0.68); c.moveTo(a / 2, b * 0.62); c.lineTo(a / 2 + 22, b * 0.62); c.stroke(); }) })); flag.position.set(1.05, 1.75, -2.58); flag.receiveShadow = true; g.add(flag); block(g, brass, 1.05, 2.34, -2.55, 0.92, 0.025, 0.025);
+    for (const [i, x] of [1.85, 2.3].entries()) { block(g, metal, x, 0.62, -2.3, 0.42, 1.24, 0.5); for (let k = 0; k < 4; k++) { block(g, matt(blend_(PALETTE.foreground, '#30343c', 0.5)), x, 0.18 + k * 0.3, -2.04, 0.38, 0.27, 0.02); block(g, brass, x, 0.2 + k * 0.3, -2.025, 0.1, 0.02, 0.02); } }
+    const clock = turned(g, metal, 0.05, 2.38, -2.55, 0.17, 0.05); clock.rotation.x = Math.PI / 2; const face = new THREE.Mesh(new THREE.CircleGeometry(0.145, 32), matt('#ffffff', 0.6, { map: drawn(128, 128, (c, a) => { c.fillStyle = '#e9e5da'; c.fillRect(0, 0, a, a); c.strokeStyle = '#1c1c1c'; c.lineWidth = 4; for (let i = 0; i < 12; i++) { const t = i * Math.PI / 6; c.beginPath(); c.moveTo(64 + Math.cos(t) * 48, 64 + Math.sin(t) * 48); c.lineTo(64 + Math.cos(t) * 57, 64 + Math.sin(t) * 57); c.stroke(); } c.lineWidth = 6; c.beginPath(); c.moveTo(64, 64); c.lineTo(42, 40); c.moveTo(64, 64); c.lineTo(100, 52); c.stroke(); }) })); face.position.set(0.05, 2.38, -2.52); g.add(face);
+  }
+  if (owner === 'water') {
+    const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.2), matt('#ffffff', 0.95, { map: drawn(512, 362, (c, a, b) => { c.fillStyle = `#${blend_(R.flag, '#0a1a24', 0.35).getHexString()}`; c.fillRect(0, 0, a, b); c.strokeStyle = PALETTE.background; c.lineWidth = 16; for (const y of [0.62, 0.74, 0.86]) { c.beginPath(); for (let x = -10; x < a + 20; x += 8) c.lineTo(x, b * y + Math.sin(x / 26) * 9); c.stroke(); } c.fillStyle = PALETTE.yellow; c.beginPath(); c.arc(a / 2, b * 0.32, 44, 0, 7); c.fill(); c.fillRect(a / 2 - 26, b * 0.32 + 38, 52, 16); }) })); cloth.position.set(1.05, 1.72, -2.57); cloth.rotation.z = -0.03; g.add(cloth);
+    block(g, wood, 1.6, 0.42, -2.2, 1.6, 0.05, 0.36); for (const x of [0.95, 2.25]) block(g, dark, x, 0.2, -2.2, 0.06, 0.4, 0.3);
+    for (const [x, z] of [[-0.62, -0.24], [0.68, -0.28], [1.5, -2.2]]) { const y = x === 1.5 ? 0.45 : TOP; turned(g, matt('#efe6cf', 0.5), x, y + 0.06, z, 0.022, 0.12); const f = new THREE.Mesh(new THREE.SphereGeometry(0.013, 12, 10), new THREE.MeshBasicMaterial({ color: '#ffd37a' })); f.scale.y = 2; f.position.set(x, y + 0.145, z); g.add(f); }
+  }
+  if (owner === 'carrow') {
+    const rug = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3).rotateX(-Math.PI / 2), matt('#ffffff', 1, { map: drawn(512, 426, (c, a, b) => { c.fillStyle = `#${blend_(PALETTE.red, '#1a0808', 0.6).getHexString()}`; c.fillRect(0, 0, a, b); c.strokeStyle = PALETTE.yellow; c.lineWidth = 6; c.strokeRect(18, 18, a - 36, b - 36); c.lineWidth = 2; c.strokeRect(34, 34, a - 68, b - 68); for (let i = 0; i < 9; i++) for (let j = 0; j < 7; j++) { c.save(); c.translate(70 + i * 46, 60 + j * 50); c.rotate(Math.PI / 4); c.strokeRect(-9, -9, 18, 18); c.restore(); } }) })); rug.position.set(0, 0.006, -0.6); rug.receiveShadow = true; g.add(rug);
+    block(g, brass, 1.05, 1.72, -2.57, 1.02, 0.78, 0.05); const art = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.66), matt('#ffffff', 0.5, { map: drawn(256, 188, (c, a, b) => { const s = c.createLinearGradient(0, 0, 0, b); s.addColorStop(0, '#3b4754'); s.addColorStop(1, '#8a7b5c'); c.fillStyle = s; c.fillRect(0, 0, a, b); c.fillStyle = '#20241f'; c.beginPath(); c.moveTo(0, b); c.lineTo(0, 120); c.quadraticCurveTo(80, 84, 140, 126); c.quadraticCurveTo(200, 100, a, 130); c.lineTo(a, b); c.fill(); }) })); art.position.set(1.05, 1.72, -2.54); g.add(art);
+    block(g, wood, 1.7, 0.4, -2.15, 0.9, 0.8, 0.45); for (const [x, h] of [[1.5, 0.26], [1.68, 0.2], [1.86, 0.3]]) { turned(g, matt(blend_(PALETTE.orange, '#3a1a08', 0.5), 0.15), x, 0.8 + h / 2, -2.12, 0.045, h, 0.03); turned(g, brass, x, 0.8 + h + 0.03, -2.12, 0.014, 0.06); }
+  }
+  scene.add(g); lamp.color.set(R.lamp); bulb.color.set(R.lamp); lampShade.material.color.copy(blend_(owner === 'carrow' ? PALETTE.red : '#2f3a34', '#000000', 0.25)); renderer.shadowMap.needsUpdate = true;
+}
+const lightNow = { on: 1 };
+function buildRoom() {
+  const [sky] = scene.children.filter(o => o.isHemisphereLight); sky.intensity = DARK ? 0.32 : 0.85; sun.intensity = 0; sun.castShadow = false; scene.fog = null; camera.near = 0.05;
+  hangs = new THREE.Group(); hangs.position.set(0, 2.9, -0.28); scene.add(hangs); const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.62, 8), matt('#15161a')); cord.position.y = -0.31; lampShade = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.25, 0.17, 40, 1, true), matt('#2f3a34', 0.5, { side: THREE.DoubleSide })); lampShade.position.y = -0.68; const glow = new THREE.Mesh(new THREE.SphereGeometry(0.05, 20, 14), new THREE.MeshBasicMaterial({ color: '#fff1d8' })); glow.position.y = -0.73; bulb = glow.material; hangs.add(cord, lampShade, glow);
+  lamp = new THREE.SpotLight('#fff1d8', 1, 7, 0.95, 0.55, 1.6); lamp.position.set(0, -0.72, 0); lamp.castShadow = true; lamp.shadow.mapSize.set(1024, 1024); lamp.shadow.bias = -0.0006; lamp.shadow.normalBias = 0.015; lamp.shadow.radius = 5; lamp.shadow.camera.near = 0.1; hangs.add(lamp, lamp.target); lamp.target.position.set(0, -3, 0);
+  // A light behind you throws your shadow at the wall across the room. The figure stands behind the camera and is never seen itself.
+  back = new THREE.SpotLight('#ffffff', 1, 12, 0.6, 0.5, 1); back.position.set(1.5, 1.75, 3.5); back.target.position.set(-0.5, 1.35, -2.6); back.castShadow = true; back.shadow.mapSize.set(1024, 1024); back.shadow.bias = -0.0008; back.shadow.normalBias = 0.02; back.shadow.radius = 7; scene.add(back, back.target);
+  mine_ = new THREE.Group(); const black = matt('#000000'), body = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.42, 8, 20), black), head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 16), black), hat = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.115, 0.1, 24), black), brim = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.012, 28), black); body.scale.set(1.15, 1, 0.7); body.position.y = 1.06; head.position.y = 1.52; hat.position.y = 1.65; brim.position.y = 1.6; mine_.add(body, head, hat, brim); mine_.position.set(0.98, 0, 2.05); for (const m of mine_.children) m.castShadow = true; scene.add(mine_);
+  day = new THREE.PointLight(DARK ? PALETTE.blue : '#ffffff', DARK ? 0.5 : 2.2, 8, 1.4); day.position.set(-1.9, 2.3, 1.2); scene.add(day);
+  buildHands();
+  const drop = new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), red = matt('#5d0a0c', 0.25); for (const [x, z, r] of [[0.05, -0.2, 0.016], [0.1, -0.13, 0.009], [-0.03, -0.1, 0.02], [0.16, -0.24, 0.012], [-0.12, -0.18, 0.008], [0.02, -0.02, 0.011], [0.21, -0.1, 0.007], [-0.07, -0.26, 0.024]]) { const m = new THREE.Mesh(drop, red); m.position.set(x, TOP + 0.0015, z); m.scale.set(r, 1, r * 1.25); m.visible = false; scene.add(m); spots_.push(m); }
+}
+// Your hands: sleeves, palms and fingers, moved between a few positions.
+function buildHands() {
+  const skin = matt(blend_('#b98a6e', PALETTE.foreground, 0.12), 0.65), cloth = matt(blend_('#23262d', PALETTE.background, 0.25), 0.95), cuff = matt('#d9d6cc', 0.8); hands = [];
+  for (const side of [-1, 1]) {
+    const h = new THREE.Group(), arm = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.062, 0.52, 20).rotateX(Math.PI / 2), cloth), edge = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.037, 0.03, 20).rotateX(Math.PI / 2), cuff); arm.position.z = 0.36; edge.position.z = 0.09; const palm = new THREE.Mesh(new THREE.SphereGeometry(0.05, 24, 18), skin); palm.scale.set(0.86, 0.42, 1.05); palm.position.z = 0.03; h.add(arm, edge, palm); h.userData.fingers = [];
+    for (let i = 0; i < 5; i++) { const thumb = i === 4, root = new THREE.Group(), long = thumb ? 0.026 : [0.028, 0.032, 0.03, 0.024][i], thick = thumb ? 0.0105 : 0.0092; root.position.set(thumb ? -side * 0.04 : (i - 1.5) * 0.0195 * side, thumb ? -0.004 : 0.004, thumb ? 0.022 : -0.012 - (i === 1 || i === 2 ? 0.005 : 0)); if (thumb) root.rotation.y = side * 0.75; let at = root; for (let k = 0; k < 2; k++) { const bone = new THREE.Mesh(new THREE.CapsuleGeometry(thick * (1 - k * 0.1), long, 6, 12).rotateX(Math.PI / 2), skin), joint = new THREE.Group(); bone.position.z = -long / 2 - 0.004; bone.castShadow = true; at.add(bone); joint.position.z = -long - 0.008; at.add(joint); at = joint; if (k === 0) root.userData.joint = joint; } h.add(root); h.userData.fingers.push(root); }
+    for (const m of [arm, edge, palm]) m.castShadow = m.receiveShadow = true; h.userData.side = side; scene.add(h); hands.push(h);
+  }
+  hands.skin = skin; hands.clean = skin.color.clone();
+  cup = new THREE.Group(); const tin = matt(blend_(PALETTE.foreground, '#8a9098', 0.6), 0.35, { metalness: 0.4, side: THREE.DoubleSide }); const wall = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.032, 0.08, 28, 1, true), tin), wet = new THREE.Mesh(new THREE.CircleGeometry(0.034, 24).rotateX(-Math.PI / 2), matt('#3a4a52', 0.1)), ear = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.005, 10, 24), tin); wall.position.y = 0.04; wet.position.y = 0.062; ear.position.set(0.042, 0.042, 0); wall.castShadow = true; cup.add(wall, wet, ear); cup.position.set(0.5, TOP, 0.12); scene.add(cup);
+  folder = new THREE.Group(); block(folder, matt('#b59a68', 0.9), 0, 0.006, 0, 0.27, 0.012, 0.36); for (let i = 0; i < 3; i++) { const p = block(folder, matt(blend_('#ece7d8', PALETTE.background, i * 0.03), 0.95), 0.006 * i, 0.014 + i * 0.002, 0.004 * i, 0.235, 0.002, 0.32); p.rotation.y = (i - 1) * 0.05; } const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.14, 12), matt('#14161c', 0.3)); pen.rotation.set(0, 0.7, Math.PI / 2); pen.position.set(0.02, 0.026, 0.02); folder.add(pen); folder.position.set(-0.13, TOP, 0.2); folder.rotation.y = 0.12; scene.add(folder);
+}
+// Where your hands go for each way of asking: [x, y above the table, z, turn, tilt, curl] for left and right.
+const REST = [[-0.24, 0.035, 0.33, 0.25, 0, 0.35], [0.2, 0.035, 0.33, -0.3, 0, 0.45]];
+const HANDS = {
+  patience: [[-0.05, 0.035, 0.36, -0.75, 0, 0.55], [0.06, 0.05, 0.37, 0.75, 0, 0.55]], kindness: [REST[0], [0.2, 0.055, 0.0, 0.1, 0, 0.75]], bargain: [REST[0], [0.12, 0.09, 0.02, 0, 0.5, 0.05]],
+  trick: [[-0.16, 0.06, 0.06, 0.1, 0, 0.2], [0.02, 0.06, 0.12, -0.3, 0, 0.3]], pressure: [[-0.34, 0.035, 0.02, 0.15, 0, 0.1], [0.34, 0.035, 0.02, -0.15, 0, 0.1]], threat: [[-0.34, 0.035, 0.14, 0.2, 0, 1.3], [0.24, 0.05, -0.1, -0.2, 0, 1.45]],
+};
+const act = { way: null, t: 9, struck: 0 }, SECONDS_ = 1.5;       // what you are doing now, and for how long
+function moveHands(dt, less) {
+  act.t += dt; const busy = act.t < SECONDS_, blow = busy && act.way === 'pain', k = busy && !blow && act.way ? Math.sin(Math.min(1, act.t / SECONDS_) * Math.PI) ** 0.6 : 0;
+  hands.forEach((h, i) => {
+    const rest = REST[i], to = HANDS[act.way]?.[i] ?? rest, p = rest.map((v, n) => v + (to[n] - v) * k), f = h.userData.fingers;
+    if (blow && i === 1 && !less) { const t = (act.t % 0.6) / 0.6, out = act.t < 1.2 ? t < 0.35 ? -0.25 * t / 0.35 : t < 0.5 ? -0.25 + 1.25 * (t - 0.35) / 0.15 : 1 - (t - 0.5) / 0.5 : 0; p[0] = 0.32 - 0.24 * out; p[1] = 0.34 + 0.1 * out; p[2] = 0.3 - 0.72 * Math.max(-0.3, out); p[3] = 0.2; p[4] = 0.1; p[5] = 1.5; }
+    const s = calm() ? 30 : blow ? 40 : 11; h.position.set(near_(h.position.x, p[0], s, dt), near_(h.position.y, TOP + p[1], s, dt), near_(h.position.z, p[2], s, dt)); h.rotation.set(p[4] + 0.12, near_(h.rotation.y, p[3], s, dt), 0);
+    f.forEach((r, n) => { const c = p[5] * (n === 4 ? 0.4 : 1); r.rotation.x = near_(r.rotation.x, -c * 0.8, s, dt); r.userData.joint.rotation.x = r.rotation.x * 1.2; });
+  });
+}
