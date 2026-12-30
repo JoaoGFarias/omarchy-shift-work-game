@@ -11,9 +11,11 @@ function build() { buildGlow(0.18, 0.95); buildRoom(); dressRoom('bureau'); seat
 function resized() { camera.fov = 40; camera.updateProjectionMatrix(); fitPixels(); }
 // The prisoner sits in the part of the window that the file leaves free.
 function aim(dt) {
-  const s = tale.session, talk = state === 'playing' && tale.phase === 'room', lean = act.way === 'pressure' && act.t < SECONDS_ && !calm() ? 0.16 : 0, tight = clamp(1.5 - innerWidth / innerHeight, 0, 0.9);
-  const z = talk ? 1.02 + tight * 0.7 - lean : 1.9; camera.position.set(near_(camera.position.x, talk ? 0 : 0.35, 3, dt), near_(camera.position.y, talk ? 1.38 : 1.5, 3, dt), near_(camera.position.z, z, 3, dt)); camera.lookAt(0, talk ? 0.98 : 1.05, -0.75);
-  const file = talk ? $('file').offsetWidth + 24 : 0, low = talk ? $('talk').offsetHeight * 0.42 : 0; if (aim.file !== file || aim.low !== low || aim.w !== innerWidth || aim.h !== innerHeight) { Object.assign(aim, { file, low, w: innerWidth, h: innerHeight }); camera.setViewOffset(innerWidth, innerHeight, file / 2, low, innerWidth, innerHeight); }
+  const s = tale.session, talk = state === 'playing' && tale.phase === 'room', lean = act.way === 'pressure' && act.t < SECONDS_ && !calm() ? 0.16 : 0;
+  // From the head to the hands, everything must fit between the bar at the top and the talk below.
+  if (talk && !shownCard) { const top = $('bar').offsetTop + $('bar').offsetHeight + 6, end = $('talk').offsetTop - 6; aim.free = Math.max(0.2, (end - top) / innerHeight); aim.file = $('file').offsetWidth / 2 + 12; aim.low = innerHeight / 2 - (top + end) / 2; } else if (!talk) { aim.file = aim.low = 0; aim.free = 0.6; }
+  const z = talk ? clamp(1.02 / aim.free - 0.75, 0.95, 2.1) - lean : 1.9; camera.position.set(near_(camera.position.x, talk ? 0 : 0.35, 3, dt), near_(camera.position.y, talk ? 1.36 : 1.5, 3, dt), near_(camera.position.z, z, 3, dt)); camera.lookAt(0, talk ? 1.1 : 1.05, -0.6);
+  camera.setViewOffset(innerWidth, innerHeight, aim.file, aim.low, innerWidth, innerHeight);
   return s;
 }
 
@@ -64,7 +66,7 @@ function cardNow() {
     if (s.turns === 0) return { id: 'time', name: say('phone'), text: [said_[1], say('outOfTime')], picks: moves(tale).map(m => ({ text: m === 'more' ? say('more') : say('report'), act: () => go(m) })) };
   }
   if (tale.phase === 'report') return { id: 'report', over: who, name: say('report'), text: [say('reportSays')], picks: [...def.asks.flatMap((_, q) => [{ head: say(`q_${names(q)}`) }, ...moves(tale).filter(m => m.startsWith(`write:${q}:`)).map(m => { const a = m.split(':')[2], h = a === '-' ? null : s.heard.findLast(x => x.q === q && x.answer === +a); return { line: true, on: tale.report[q] === (h ? h.answer : null), text: h ? say('withNote', { text: say(`a_${names(q)}${a}`), note: [mark(h), h.checked && say(`m_${h.checked}`)].filter(Boolean).join(' · ') }) : say('unknown'), act: () => go(m) }; })]), { head: '' }, { text: say('sign'), first: true, act: () => go('sign') }] };
-  if (tale.phase === 'after') { const f = tale.files.at(-1); return { id: `after${n}`, over: who, name: say('cameOf'), text: [...f.died ? [say('diedReport')] : [], ...f.report.map((a, q) => a === null ? null : say(`c_${names(q)}${a}`)).filter(Boolean), ...f.report.includes(null) ? [say('noLine')] : [], ...f.broke ? [say('broke', quiet)] : [], say(`favour${favour(tale)}`)], picks: [{ text: say('next'), act: () => go('go') }] }; }
+  if (tale.phase === 'after') { const f = tale.files.at(-1); return { id: `after${n}`, over: who, name: say('cameOf'), text: [...f.died ? [say('diedReport')] : [], ...f.report.map((a, q) => a === null || (f.died && def.asks[q].dooms !== undefined) ? null : say(`c_${names(q)}${a}`)).filter(Boolean), ...f.report.includes(null) ? [say('noLine')] : [], ...f.broke ? [say('broke', quiet)] : [], say(`favour${favour(tale)}`)], picks: [{ text: say('next'), act: () => go('go') }] }; }
   if (tale.phase === 'night') return { id: 'night', name: say('nightTitle'), text: [say('night1'), say('night2')], picks: ['keep', 'burn'].map(k => ({ text: say(k), act: () => go(k) })) };
   if (tale.phase === 'end') return { id: 'end', over: say('act1'), name: say('endTitle'), text: endText(), picks: [{ text: say('toTitle'), act: () => { reset(); show('title'); } }] };
   return null;

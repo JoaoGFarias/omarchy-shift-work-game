@@ -89,7 +89,7 @@ function sign(t, def, s) {
   const broke = s.heard.some(h => h.sealed && h.answer === t.report[h.q]), doomed = !s.died && def.asks.some((x, q) => x.dooms !== undefined && x.dooms === t.report[q]);
   for (const answer of t.report) t.standing += answer === 1 ? 1 : answer === null ? -1 : 0;
   if (s.died) t.standing--;
-  t.files.push({ id: def.id, who: def.who, heard: s.heard, report: [...t.report], used: s.used, late: s.late, blows: s.blows, threats: s.threats, order: s.order, harl: s.harl, died: s.died, doomed, broke, hit: def.asks.reduce((sum, x, q) => sum + (x.hit[t.report[q]] ?? 0), 0), memory: s.died || doomed ? 'dead' : s.blows || s.threats > 1 ? 'hurt' : broke ? 'broken' : 'fair' });
+  t.files.push({ id: def.id, who: def.who, heard: s.heard, report: [...t.report], used: s.used, late: s.late, blows: s.blows, threats: s.threats, order: s.order, harl: s.harl, died: s.died, doomed, broke, hit: def.asks.reduce((sum, x, q) => sum + (s.died && x.dooms !== undefined ? 0 : x.hit[t.report[q]] ?? 0), 0), memory: s.died || doomed ? 'dead' : s.blows || s.threats > 1 ? 'hurt' : broke ? 'broken' : 'fair' });
   t.phase = 'after';
 }
 // 0: they are angry with you, 1: they are watching, 2: they are pleased.
