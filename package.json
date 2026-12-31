@@ -12,6 +12,7 @@
     "check": "npm test && npm run coverage && npm run mutation",
     "browser": "bash scripts/browser.sh"
   },
+  "mutationParts": 2,
   "mutation": {
     "src/session.js": [ "test/session.test.js", "test/story.test.js" ],
     "src/story.js": [
