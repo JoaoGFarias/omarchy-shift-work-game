@@ -218,4 +218,4 @@ async () => {
   T.show('title');
   for (const k of ['state', 'stories']) localStorage.removeItem(`omarchy-game:${T.name}:${k}`);
   return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), out, errs, face, card: phone.left });
-};
+}

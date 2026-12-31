@@ -88,4 +88,4 @@ async () => {
   if (cut().length) errs.push(`pause cut off: ${cut()}`);
   for (const k of ['state', 'toned', 'comfort']) localStorage.removeItem(`omarchy-game:${T.name}:${k}`);
   return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), out, errs });
-};
+}

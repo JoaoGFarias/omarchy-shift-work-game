@@ -86,4 +86,4 @@ async () => {
   await key('Escape');
   out.back = await until(() => T.state === 'playing');
   return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), out, errs });
-};
+}

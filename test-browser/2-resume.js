@@ -77,4 +77,4 @@ async () => {
   out.actOneGoesOn = !$('old-story').hidden && T.tale.phase === 'dawn' && T.tale.files.length === 4;
   localStorage.removeItem(`omarchy-game:${T.name}:stories`);
   return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), out, errs });
-};
+}
