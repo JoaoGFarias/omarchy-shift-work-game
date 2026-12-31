@@ -5,10 +5,12 @@ async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); for (let i
   const theme = getComputedStyle(document.documentElement).getPropertyValue('--background'); if (light && theme !== '#eff1f5') errs.push(`the theme isn't light but ${theme}`);
   if (now && lang !== (now === 'zh' ? 'zh-CN' : now)) errs.push(`speaks ${lang}, not ${now}`);
 
+  const lines = e => { const range = document.createRange(); range.selectNodeContents(e); return new Set([...range.getClientRects()].filter(r => r.width).map(r => Math.round(r.bottom / 8))).size; };
   const seen = (id, box) => {
     if (!box.getClientRects().length) errs.push(`${id} doesn't show`);
     for (const e of [box, ...box.querySelectorAll('button, p, h1, h2, h3, td, li, .row > span, #bar > *')]) if (e.getClientRects().length && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display !== 'inline') errs.push(`${id}: "${short(e)}" is cut off`);
-    const r = box.getBoundingClientRect(), text = box.textContent; if (r.left < 0 || r.right > innerWidth) errs.push(`${id} is wider than the window`);
+    const r = box.getBoundingClientRect(), text = box.textContent; if (r.left < 0 || r.right > innerWidth) errs.push(`${id} is wider than the window`); if (r.top < 0 || (['title', 'paused'].includes(id) && r.bottom > innerHeight)) errs.push(`${id} is ${Math.round(r.height)} high, more than the window`);
+    if (now === 'zh') for (const e of box.querySelectorAll('h1, button, td.key, .row > span')) if (e.getClientRects().length && [...e.textContent.trim()].length <= 8 && lines(e) > 1) errs.push(`${id}: "${short(e)}" is squeezed onto ${lines(e)} lines`);
     if (/\{|undefined|NaN/.test(text)) errs.push(`${id}: ${text.match(/.{0,20}(\{|undefined|NaN).{0,20}/)[0]}`);
     if (now === 'en') said[id] = text; else if (now && said[id] === text) errs.push(`${id} is still in English`);
   };

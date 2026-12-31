@@ -32,6 +32,11 @@ function endRound(won, { title, detail } = {}) {
 
 for (const line of document.querySelectorAll('.leave')) line.hidden = history.length <= 1;
 
+// A game with a clock, or that never stands still, says `const pausesAway = () => true;` and pauses when the player
+// turns to another window.
+const _away = () => { if (state === 'playing' && typeof pausesAway === 'function' && pausesAway()) show('paused'); };
+addEventListener('blur', _away); document.addEventListener('visibilitychange', () => { if (document.hidden) _away(); });
+
 // The loop: keys → fixed-step simulation → draw → render. Game rules never run in draw.
 const STEP = 1 / 120, _clock = new THREE.Clock();
 let _accumulator = 0;
@@ -46,7 +51,9 @@ function _frame(dt) {
 
   if (wasPressed('mute')) { _muted = !_muted; saved.set('muted', _muted); }
   if (state === 'help') {
-    if (_pressed.size || wasClicked(0)) show(_helpFrom);
+    const way = (_pressed.has('ArrowDown') ? 1 : 0) - (_pressed.has('ArrowUp') ? 1 : 0);
+    if (way && $('help').scrollHeight > $('help').clientHeight + 1) $('help').scrollBy(0, way * 100);       // more than fits: these keys read on
+    else if (_pressed.size || wasClicked(0)) show(_helpFrom);
   } else if (state === 'options') {
     if (wasPressed('pause') || wasPressed('options')) closeOptions();
   } else if (wasPressed('options') && state !== 'playing') {

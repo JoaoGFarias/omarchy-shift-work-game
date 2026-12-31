@@ -4,8 +4,8 @@ async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); for (let i
   out.offered = !$('old-story').hidden && $('begin').hidden; $('resume').click(); out.same = await until(() => T.card === 'brief2') && T.tale.files.length === 1; const seed = T.tale.seed, before = (store('stories') ?? []).length;
   for (let n = 0; n < 200 && T.tale.phase !== 'end'; n++) {
     await idle(); await wait(20); const can = T.moves();
-    if (!$('card').hidden) { const all = [...$('card-picks').querySelectorAll('button')], order = T.card === 'order'; (T.card === 'report' ? all.at(-1) : T.card === 'time' ? all.at(-1) : order ? all[0] : all[0]).click(); }
-    else if (can.some(m => m.endsWith(':pain'))) { const open = [...$('asks').children].findIndex((_, q) => !T.tale.session.heard.some(h => h.q === q)); if (open < 0) $('end-it').click(); else { $('asks').children[open].click(); $('ways').children[6].click(); } }
+    if (!$('card').hidden) { const all = [...$('card-picks').querySelectorAll('button')], order = T.card === 'order'; (T.card === 'report' ? all.at(-1) : T.card === 'time' ? all.at(-1) : order ? all[0] : all[0]).click(); if (T.card === 'report' && T.tale.phase === 'report') { await wait(420); $('card-picks').querySelector('button:last-of-type').click(); } }
+    else if (can.some(m => m.endsWith(':pain'))) { const open = [...$('asks').children].findIndex((_, q) => !T.tale.session.heard.some(h => h.q === q)); const b = open < 0 ? $('end-it') : $('ways').children[6]; if (open >= 0) $('asks').children[open].click(); b.click(); await wait(420); b.click(); }
   }
   out.end = T.card === 'end' && T.tale.seed === seed && T.tale.files.length === 4; out.account = document.querySelectorAll('#card-text .said').length === T.tale.files.reduce((n, f) => n + f.heard.length, 0); out.false = !!document.querySelector('#card-text .false');
   out.kept = store('stories').length === before + 1 && store('stories').at(-1).files.length === 4 && !store('state'); $('card-picks').querySelector('button').click(); out.title = T.state === 'title' && !$('begin').hidden;

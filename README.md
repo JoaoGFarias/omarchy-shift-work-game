@@ -2,12 +2,16 @@
 
 A dark story game for adults, for Omarchy's Game Vibes. One building, three owners in ten years. You ask the questions there, whoever owns it. Act one, with four cases, can be played from start to end. The other acts are planned in [PLAN.md](PLAN.md).
 
+![The interrogation room](screenshot.png)
+
 **Content warning.** Beatings, blood, injury, fear and death are shown, and people are harmed by lies. There is no sexual violence. The country, the organisations and the people are invented, and everyone is an adult. It is not a guide to anything: the choices are abstract, and hurting people here mostly gets you lies. The pictures can be toned down, before the start or in the options.
 
 ## Playing
-`← →` choose a way to ask, `↑ ↓` what to ask about, `Space` asks. `1`–`7` ask in one way at once. `C` holds the last answer against the file, `E` ends the session. `I` reads out where things stand, `Esc` pauses. Mouse and gamepad work too: A asks, X checks, Y ends, LB reads out. The story is saved after every move.
+`← →` choose a way to ask, `↑ ↓` what to ask about, `Space` asks. `1`–`7` ask in one way at once. A threat, pain, ending a session and signing a report need a second press, and on a card with a choice nothing is chosen until you move to it. `C` holds the last answer against the file, `E` ends the session. `I` reads out where things stand, `Esc` pauses. Mouse and gamepad work too: A asks, X checks, Y ends, LB reads out. On the title, pause and options screens the stick or the cross goes from button to button, A presses and B goes back. The story is saved after every move.
 
 Six languages: English, Portuguese, Spanish, French, German and Simplified Chinese. The translations were made by a machine and no native speaker has reviewed them. Corrections are welcome.
+
+What has been checked for accessibility, and what a person still has to check, is in [ACCESSIBILITY-AUDIT.md](ACCESSIBILITY-AUDIT.md).
 
 ## Working on it
 Node 24 or newer, nothing to install. Edit `src/`, then `npm run build`; `index.html` is the result.

@@ -13,7 +13,7 @@ function resized() { camera.fov = 40; camera.updateProjectionMatrix(); fitPixels
 function aim(dt) {
   const s = tale.session, talk = state === 'playing' && tale.phase === 'room', lean = act.way === 'pressure' && act.t < SECONDS_ && !calm() ? 0.16 : 0;
   // From the head to the hands, everything must fit between the bar at the top and the talk below.
-  if (talk && !shownCard) { const top = $('bar').offsetTop + $('bar').offsetHeight + 6, end = $('talk').offsetTop - 6; aim.free = Math.max(0.2, (end - top) / innerHeight); aim.file = $('file').offsetWidth / 2 + 12; aim.low = innerHeight / 2 - (top + end) / 2; } else if (!talk) { aim.file = aim.low = 0; aim.free = 0.6; }
+  if (talk && !shownCard) { const top = $('bar').offsetTop + $('bar').offsetHeight + 6, end = $('talk').offsetTop - 6; aim.free = Math.max(0.2, (end - top) / innerHeight); aim.file = $('file').offsetWidth / 2 + 12; aim.low = innerHeight / 2 - (top + end) / 2; } else if (state === 'playing' && shownCard && beside()) { aim.file = $('card').offsetWidth / 2 + 8; aim.low = 0; aim.free = 0.62; } else if (!talk) { aim.file = aim.low = 0; aim.free = 0.6; }
   const z = talk ? clamp(1.16 / aim.free - 0.75, 0.95, 2.1) - lean : 1.9; camera.position.set(near_(camera.position.x, talk ? 0 : 0.35, 3, dt), near_(camera.position.y, talk ? 1.36 : 1.5, 3, dt), near_(camera.position.z, z, 3, dt)); camera.lookAt(0, 1.05, -0.6);
   camera.setViewOffset(innerWidth, innerHeight, aim.file, aim.low, innerWidth, innerHeight);
   return s;
@@ -23,7 +23,7 @@ function aim(dt) {
 const oldStory = () => FIXED_SEED ? null : restore(saved.get('state', null));
 function save_() { if (!FIXED_SEED && tale.phase !== 'end') saved.set('state', keep(tale)); }
 function reset() {
-  const old = wantFresh ? null : oldStory(); wantFresh = false; tale = old ?? newTale(FIXED_SEED ? _seed : Math.floor(Math.random() * 2 ** 32)); warned = !!old; asking = wayAt = 0; said_ = ['', '']; busyFor = 0; dripped = 0; for (const m of spots_) m.visible = false;
+  const old = wantFresh ? null : oldStory(); wantFresh = false; tale = old ?? newTale(FIXED_SEED ? _seed : Math.floor(Math.random() * 2 ** 32)); warned = !!old; asking = wayAt = 0; said_ = ['', '']; busyFor = 0; sure = null; shownCard = null; dripped = 0; for (const m of spots_) m.visible = false;
   room_ = 'bureau'; dressTitle(); if (old && old.phase === 'room') { seat(caseOf(tale).who); if (!old.session.died) said_ = ['', say(`o_${old.session.id}`)]; } paint();
 }
 function dressTitle() {
@@ -35,13 +35,22 @@ function screenInput(key) { if (state === 'title' && key === 'n' && oldStory()) 
 
 // ---- What you see on the desk ---------------------------------------------------------------------
 const el = (tag, text, name) => { const e = document.createElement(tag); if (text) e.textContent = text; if (name) e.className = name; return e; };
+// What harms or can't be undone waits for a second press of the same thing, by key, mouse or gamepad alike. Two presses
+// in one go count as one. Anything else in between, and it starts over.
+let sure = null;
+const again = (id, what) => {
+  if (sure?.id === id) { if (performance.now() - sure.at < 400) return false; sure = null; return true; }
+  sure = { id, at: performance.now(), text: say('sure', { what }) }; paint(); urge(sure.text); return false;
+};
+const HARSH = ['threat', 'pain'];
 const press = (text, act_, name) => { const b = el('button', text, name); b.onclick = () => { if (busyFor <= 0) act_(); }; return b; };
 function buildDesk() {
   $('ways').setAttribute('aria-label', say('ways')); $('asks').setAttribute('aria-label', say('demand'));
-  WAY_NAMES.forEach((way, i) => { const b = press('', () => { wayAt = i; doAsk(); }); b.append(el('b', String(i + 1)), say(`w_${way}`)); b.setAttribute('aria-describedby', 'hint'); b.onpointerenter = b.onfocus = () => { wayAt = i; paintWays(); }; $('ways').append(b); });
-  fill($('check'), 'check'); fill($('end-it'), 'close'); $('check').onclick = () => doCheck(); $('end-it').onclick = () => { if (busyFor <= 0 && moves(tale).includes('close')) go('close'); };
+  WAY_NAMES.forEach((way, i) => { const b = press('', () => { aimWay(i); doAsk(); }); b.append(el('b', String(i + 1)), say(`w_${way}`)); b.setAttribute('aria-describedby', 'hint'); b.onpointerenter = b.onfocus = () => aimWay(i); $('ways').append(b); });
+  fill($('check'), 'check'); fill($('end-it'), 'close'); $('check').onclick = () => doCheck(); $('end-it').onclick = () => doEnd();
 }
-function paintWays() { [...$('ways').children].forEach((b, i) => b.classList.toggle('on', i === wayAt)); put_('hint', say(`h_${WAY_NAMES[wayAt]}`)); }
+function aimWay(i) { if (i !== wayAt) sure = null; wayAt = i; paintWays(); }
+function paintWays() { [...$('ways').children].forEach((b, i) => b.classList.toggle('on', i === wayAt)); put_('hint', sure?.text ?? say(`h_${WAY_NAMES[wayAt]}`)); $('hint').classList.toggle('sure', !!sure); }
 const signsOf = s => ['fear', 'trust', 'strength'].map(k => say('sign_', { what: say(k), how: say(k + step3(s[k])) }));
 const echoOf = q => { const { echo } = caseOf(tale).asks[q], h = echo && earlier(tale)(echo); return h ? { h, who: CASES[echo.id].who, text: say(`a_${echo.id}_${CASES[echo.id].asks[echo.q].id}${h.answer}`) } : null; };
 const mark = h => [say('wayMark', { way: say(`w_${h.way}`) }), h.sealed && say('sealedMark')].filter(Boolean).join(' · ');
@@ -53,19 +62,19 @@ function paint() {
   [...$('asks').children].forEach((b, q) => { const h = latest(s, q), marks = el('span', h ? mark(h) : '', 'marks'); if (h?.checked) marks.append(' · ', el(h.checked === 'clash' ? 'b' : 'span', say(`m_${h.checked}`))); b.replaceChildren(say(`q_${names(q)}`), el('span', h ? say(`a_${names(q)}${h.answer}`) : say('noAnswer'), h ? 'said' : 'said dim'), marks); b.setAttribute('aria-pressed', q === asking); });
   const other = echoOf(asking); $('papers').replaceChildren(el('p', say(`f_${names(asking)}`)), ...other ? [el('p', say('echoLine', { other: WHO(other.who), text: other.text, way: say(`w_${other.h.way}`) }))] : []); $('check').disabled = !moves(tale).includes(`check:${asking}`); paintWays();
 }
-function choose(q) { asking = q; paint(); urge(flow([say(`q_${names(q)}`), ...[...$('asks').children[q].children, ...$('papers').children].map(e => e.textContent)])); }
+function choose(q) { asking = q; sure = null; paint(); urge(flow([say(`q_${names(q)}`), ...[...$('asks').children[q].children, ...$('papers').children].map(e => e.textContent)])); }
 
 // Cards: everything that isn't the session itself. Each is a title, some text, and choices.
 function cardNow() {
   const def = caseOf(tale), s = tale.session, who = WHO(def.who), n = tale.at + 1, quiet = { who };
-  if (!warned) return { id: 'warn', name: say('warnTitle'), text: ['warn1', 'warn2', 'warn3', 'picsSays'].map(k => say(k).replace(/[{}]/g, '')), picks: [{ head: say('pics') }, { text: say('picsFull'), on: !toned, act: () => { tone(false); paint(); } }, { text: say('picsLess'), on: toned, act: () => { tone(true); paint(); } }, { head: '' }, { text: say('agree'), first: true, act: () => { warned = true; paint(); } }] };
+  if (!warned) return { id: 'warn', name: say('warnTitle'), text: ['warn1', 'warn2', 'warn3', 'picsSays'].map(k => say(k).replace(/[{}]/g, '')), picks: [{ head: say('pics') }, { text: say('picsFull'), on: !toned, act: () => { tone(false); paint(); } }, { text: say('picsLess'), on: toned, act: () => { tone(true); paint(); } }, { head: '' }, { text: say('agree'), act: () => { warned = true; paint(); } }] };
   if (tale.phase === 'brief') return { id: `brief${n}`, over: `${say('act1')} · ${say('caseNo', { n, of: 4 })} · ${say('pell')}`, name: say('age', { who, n: PEOPLE[def.who].age, job: say(`j_${def.who}`) }), text: [say(`b_${def.id}`), { list: def.asks.map((_, q) => say(`q_${names(q)}`)), head: say('demand') }, say('turnsGiven', { n: def.turns }), say(`favour${favour(tale)}`)], picks: [{ text: say('open'), act: () => go('go') }] };
   if (tale.phase === 'room' && !busyFor) {
     if (s.died) return { id: 'died', name: who, text: [say('died', quiet), say('diedSays', quiet)], picks: [{ text: say('report'), act: () => go('close') }] };
     if (ordered(s, def)) return { id: 'order', over: say('pell'), name: say('phone'), text: [say(`k_${def.id}`)], picks: ['obey', 'refuse', 'stall'].map(k => ({ text: say(k), act: () => go(`order:${k}`) })) };
     if (s.turns === 0) return { id: 'time', name: say('phone'), text: [said_[1], say('outOfTime')], picks: moves(tale).map(m => ({ text: m === 'more' ? say('more') : say('report'), act: () => go(m) })) };
   }
-  if (tale.phase === 'report') return { id: 'report', over: who, name: say('report'), text: [say('reportSays')], picks: [...def.asks.flatMap((_, q) => [{ head: say(`q_${names(q)}`) }, ...moves(tale).filter(m => m.startsWith(`write:${q}:`)).map(m => { const a = m.split(':')[2], h = a === '-' ? null : s.heard.findLast(x => x.q === q && x.answer === +a); return { line: true, on: tale.report[q] === (h ? h.answer : null), text: h ? say('withNote', { text: say(`a_${names(q)}${a}`), note: [mark(h), h.checked && say(`m_${h.checked}`)].filter(Boolean).join(' · ') }) : say('unknown'), act: () => go(m) }; })]), { head: '' }, { text: say('sign'), first: true, act: () => go('sign') }] };
+  if (tale.phase === 'report') return { id: 'report', over: who, name: say('report'), text: [say('reportSays')], picks: [...def.asks.flatMap((_, q) => [{ head: say(`q_${names(q)}`) }, ...moves(tale).filter(m => m.startsWith(`write:${q}:`)).map(m => { const a = m.split(':')[2], h = a === '-' ? null : s.heard.findLast(x => x.q === q && x.answer === +a); return { line: true, on: tale.report[q] === (h ? h.answer : null), text: h ? say('withNote', { text: say(`a_${names(q)}${a}`), note: [mark(h), h.checked && say(`m_${h.checked}`)].filter(Boolean).join(' · ') }) : say('unknown'), act: () => go(m) }; })]), { head: '' }, { text: sure?.id === 'sign' ? sure.text : say('sign'), act: () => { if (again('sign', say('sign'))) go('sign'); } }] };
   if (tale.phase === 'after') { const f = tale.files.at(-1); return { id: `after${n}`, over: who, name: say('cameOf'), text: [...f.died ? [say('diedReport')] : [], ...f.report.map((a, q) => a === null || (f.died && def.asks[q].dooms !== undefined) ? null : say(`c_${names(q)}${a}`)).filter(Boolean), ...f.report.includes(null) ? [say('noLine')] : [], ...f.broke ? [say('broke', quiet)] : [], say(`favour${favour(tale)}`)], picks: [{ text: say('next'), act: () => go('go') }] }; }
   if (tale.phase === 'night') return { id: 'night', name: say('nightTitle'), text: [say('night1'), say('night2')], picks: ['keep', 'burn'].map(k => ({ text: say(k), act: () => go(k) })) };
   if (tale.phase === 'end') return { id: 'end', over: say('act1'), name: say('endTitle'), text: endText(), picks: [{ text: say('toTitle'), act: () => { reset(); show('title'); } }] };
@@ -76,18 +85,20 @@ function endText() {
   return [say(`e_${tale.end}`), say('e_door'), { head: say('people') }, ...tale.files.map(f => say(`m_${f.who}_${f.memory}`)), { head: say('account') }, say('accountSays'), { list: [say('t_rough', { n: t.rough, right: t.roughTrue }), say('t_calm', { n: t.calm, right: t.calmTrue }), say('t_hit', { n: t.hit }), say('t_dead', { n: dead })] },
     ...tale.files.flatMap(f => [{ head: WHO(f.who) }, ...f.heard.map(h => { const { asks } = CASES[f.id], k = `${f.id}_${asks[h.q].id}`; return { said: say('withNote', { text: say(`a_${k}${h.answer}`), note: [mark(h), say(h.answer === 0 ? 'wasTrue' : 'wasFalse'), f.report[h.q] === h.answer && say('signed')].filter(Boolean).join(' · ') }), false: h.answer !== 0 }; })]), say('later')];
 }
-let shownCard = null;
+// Input for a card: with one button Space goes on; with more it chooses nothing until the player has moved to one.
+let shownCard = null, untold = false;
+const beside = () => !!tale.session && ['room', 'report', 'after'].includes(tale.phase);      // the prisoner stays in view
 function paintCard() {
   const c = cardNow(), box = $('card'); box.hidden = !c; if (!c) { shownCard = null; return; }
-  const fresh = shownCard !== c.id, at = [...$('card-picks').querySelectorAll('button')].indexOf(document.activeElement); shownCard = c.id; put_('card-over', c.over ?? ''); put_('card-name', c.name);
+  const fresh = shownCard !== c.id || (untold && state === 'playing'), at = [...$('card-picks').querySelectorAll('button')].indexOf(document.activeElement); shownCard = c.id; box.classList.toggle('beside', beside()); put_('card-over', c.over ?? ''); put_('card-name', c.name);
   const lines = c.text.flatMap(t => typeof t === 'string' ? [el('p', t)] : t.said ? [el('p', t.said, `said ${t.false ? 'false' : ''}`)] : [el('h3', t.head), ...t.list ? [(() => { const u = el('ul'); u.append(...t.list.map(x => el('li', x))); return u; })()] : []]);
   $('card-text').replaceChildren(...lines); $('card-picks').replaceChildren(...c.picks.map(p => { if (p.head !== undefined) return el('h3', p.head); const b = press(p.text, p.act, p.line ? 'line' : ''); if (p.on !== undefined) b.setAttribute('aria-pressed', p.on); return b; }));
-  if (fresh) { box.scrollTop = 0; if (state === 'playing') box.focus({ preventScroll: true }); if (c.id !== 'end') tell(flow([c.name, ...lines.flatMap(e => e.tagName === 'UL' ? [...e.children].map(li => li.textContent) : e.textContent)])); } else if (at >= 0) $('card-picks').querySelectorAll('button')[at]?.focus();
+  if (fresh) { box.scrollTop = 0; untold = state !== 'playing'; if (!untold) box.focus({ preventScroll: true }); if (!untold && c.id !== 'end') tell(flow([c.name, ...lines.flatMap(e => e.tagName === 'UL' ? [...e.children].map(li => li.textContent) : e.textContent)])); } else if (at >= 0) $('card-picks').querySelectorAll('button')[at]?.focus();
 }
 
 // ---- One move -------------------------------------------------------------------------------------
 function go(text) {
-  const before = tale.phase, last = move(tale, text), s = tale.session, def = caseOf(tale), [what] = text.split(':'), who = WHO(def.who), them = def.who; log('info', 'move', text); save_();
+  const before = tale.phase, last = move(tale, text), s = tale.session, def = caseOf(tale), [what] = text.split(':'), who = WHO(def.who), them = def.who; sure = null; log('info', 'move', text); save_();
   if (what === 'ask') {
     act.way = last.way; act.t = 0; act.struck = 0; busyFor = 1.5; const did = say(`d_${last.way}`, { who });
     const reply = last.what === 'seen' ? say('seen', { who }) : last.what === 'died' ? say('died', { who }) : `${say(`r_${them}_${last.way}`)}\n${last.what === 'said' ? say(`a_${names(last.q)}${last.answer}`) : say(`n_${them}${s.used % 2}`)}`; said_ = [did, reply];
@@ -105,7 +116,8 @@ function go(text) {
 }
 // A finished story stays, for the chapters that come after.
 function keepStory() { if (FIXED_SEED) return; const all = saved.get('stories', []); saved.set('stories', [...Array.isArray(all) ? all : [], record(tale)].slice(-5)); saved.remove('state'); }
-const doAsk = () => { const m = `ask:${asking}:${WAY_NAMES[wayAt]}`; if (!busyFor && moves(tale).includes(m)) { act.other = false; go(m); } };
+const doAsk = () => { const m = `ask:${asking}:${WAY_NAMES[wayAt]}`; if (busyFor || !moves(tale).includes(m) || (HARSH.includes(WAY_NAMES[wayAt]) && !again(m, say(`w_${WAY_NAMES[wayAt]}`)))) return; act.other = false; go(m); };
+const doEnd = () => { if (!busyFor && moves(tale).includes('close') && again('close', say('close').replace(/\s*\{E\}/, ''))) go('close'); };
 const doCheck = () => { const m = `check:${asking}`; if (busyFor) return; if (moves(tale).includes(m)) go(m); else urge(say('noAnswer')); };
 function standing() { const s = tale.session; return tale.phase === 'room' && s ? say('stands', { who: WHO(caseOf(tale).who), n: s.turns, fear: say(`fear${step3(s.fear)}`), trust: say(`trust${step3(s.trust)}`), strength: say(`strength${step3(s.strength)}`), lines: caseOf(tale).asks.map((_, q) => { const h = latest(s, q); return say('line', { q: say(`q_${names(q)}`), a: h ? say(`a_${names(q)}${h.answer}`) : say('noAnswer') }); }).join(LANG === 'zh' ? '' : ' ') }) : flow([$('card-name').textContent, ...[...$('card-text').querySelectorAll('p, h3, li')].map(e => e.textContent)]); }
 
@@ -133,19 +145,21 @@ function update(dt) {
   if (shownCard) {
     const all = [...$('card-picks').querySelectorAll('button')], at = all.indexOf(document.activeElement), by = across || down, box = $('card');
     if (by) { const more = by > 0 ? box.scrollHeight - box.clientHeight - box.scrollTop > 2 : box.scrollTop > 2; if (all.length === 1 && more) box.scrollBy(0, by * box.clientHeight * 0.7); else all[at < 0 ? (by > 0 ? 0 : all.length - 1) : (at + by + all.length) % all.length].focus(); }
-    if (wasPressed('action')) { if (at >= 0) all[at].click(); else { const more = box.scrollHeight - box.clientHeight - box.scrollTop > 2; if (more) box.scrollBy(0, box.clientHeight * 0.7); else (all.length === 1 ? all[0].click() : all[0].focus()); } }
+    if (wasPressed('action')) { if (at >= 0) all[at].click(); else { const more = box.scrollHeight - box.clientHeight - box.scrollTop > 2; if (more) box.scrollBy(0, box.clientHeight * 0.7); else if (all.length === 1) all[0].click(); else urge(say('pickFirst')); } }
     return;
   }
-  if (across) { wayAt = (wayAt + across + 7) % 7; paintWays(); $('ways').children[wayAt].focus({ preventScroll: true }); }
+  if (across) { aimWay((wayAt + across + 7) % 7); $('ways').children[wayAt].focus({ preventScroll: true }); }
   if (down) choose((asking + down + caseOf(tale).asks.length) % caseOf(tale).asks.length);
-  for (let i = 1; i < 8; i++) if (_stepDigit === i) { _stepDigit = 0; wayAt = i - 1; doAsk(); return; } _stepDigit = 0;
-  if (wasPressed('check')) doCheck(); else if (wasPressed('end')) { if (moves(tale).includes('close')) go('close'); } else if (wasPressed('action')) { const on = document.activeElement?.closest?.('#desk button'); if (on && !on.closest('#ways')) on.click(); else doAsk(); }
+  for (let i = 1; i < 8; i++) if (_stepDigit === i) { _stepDigit = 0; aimWay(i - 1); doAsk(); return; } _stepDigit = 0;
+  if (wasPressed('check')) doCheck(); else if (wasPressed('end')) doEnd(); else if (wasPressed('action')) { const on = document.activeElement?.closest?.('#desk button'); if (on && !on.closest('#ways')) on.click(); else doAsk(); }
 }
 let _stepDigit = 0;
 addEventListener('keydown', event => { if (event.repeat && ['Enter', 'Space'].includes(event.code)) { event.preventDefault(); return; } if (!event.repeat && !event.ctrlKey && !event.altKey && !event.metaKey && /^[1-7]$/.test(event.key) && state === 'playing' && !shownCard && busyFor <= 0) _stepDigit = +event.key; }, true);
 function herald(text, seconds = 4) { $('herald').textContent = text; $('herald').className = 'show'; clearTimeout(herald.timer); herald.timer = setTimeout(() => { $('herald').className = ''; }, seconds * 1000); }
 const resting = () => state !== 'playing' || (!!shownCard && busyFor <= 0);
 function draw(dt) {
+  // The title has the first card ready underneath: it is told when it can be seen.
+  if ((untold && state === 'playing') || (sure && state !== 'playing')) { if (state !== 'playing') sure = null; paint(); }
   if (_audio) hear(dt); document.body.classList.toggle('playing', state === 'playing'); $('desk').classList.toggle('carded', !!shownCard);
   if (document.activeElement === document.body && state === 'playing' && !busyFor) { if (shownCard) $('card').focus({ preventScroll: true }); else $('ways').children[wayAt].focus({ preventScroll: true }); }
   dressRoom(state === 'title' && tale.phase === 'brief' ? 'bureau' : room_); const s = aim(dt) ?? { fear: 40, trust: 20, strength: 80, blows: 0, harl: false, died: false }; moveHands(dt, toned || act.other);
