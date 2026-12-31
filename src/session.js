@@ -90,7 +90,7 @@ export const step3 = v => v < 34 ? 0 : v < 67 ? 1 : 2;
 export const TURNS_OF_MINE = 8, ME = { nerves: 1, frail: 1 };
 // The ways you used, from the first to the last, spread evenly over the turns.
 export const myWays = used => Array.from({ length: TURNS_OF_MINE }, (_, i) => used[Math.floor((i + 0.5) * used.length / TURNS_OF_MINE)] ?? 'patience');
-export function newChair(ways) { const s = { ways, used: 0, q: 0, said: [], silent: 0, fear: 35, trust: 20, strength: 80, hurt: 0, died: false, over: false }; next(s); return s; }
+export function newChair(ways) { const s = { ways, used: 0, q: 0, said: [], silent: 0, fear: 35, trust: 20, strength: 80, hurt: 0, died: false }; next(s); return s; }
 function next(s) { s.over = s.q === 3 || s.used === s.ways.length; if (s.over) return; feel(s, s.ways[s.used++], ME); s.over = s.died; }
 export const wayNow = s => s.ways[s.used - 1];
 export const canSay = s => ({ 0: honesty(s, wayNow(s)) >= 0.3, 1: true, 2: s.fear + s.hurt < 70, '-': s.strength > 33 });
