@@ -14,10 +14,11 @@ Port Merrow, a cold river port in Ovrel, a country that is nowhere. The old cust
 **You** have no name and no face: two hands and a shadow. Your file about yourself grows with the others.
 
 ## The cases
-**Act one, the Bureau (built).** 1 *The courier*, Ilen Marsh, 31, ferry clerk. 2 *The printer*, Oda Fell, 52. 3 *The watchman*, Casp Renn, 24: innocent, and the Bureau wants a confession. 4 *The doctor*, Sela Quill, 45, who hides a burnt man. The night the Bureau leaves.
+All twelve and the last chapter are built.
+**Act one, the Bureau.** 1 *The courier*, Ilen Marsh, 31, ferry clerk. 2 *The printer*, Oda Fell, 52. 3 *The watchman*, Casp Renn, 24: innocent, and the Bureau wants a confession. 4 *The doctor*, Sela Quill, 45, who hides a burnt man. The night the Bureau leaves.
 **Act two, Low Water.** 5 *The director*: Pell, 58, in the chair; he remembers your reports. 6 *The guard*: Harl, 40, who did what you refused, or watched what you did not. 7 *The quartermaster*: accused of the old Bureau trick, stealing bread. 8 *The witness*: someone you wrote a lie about, or their family. A tribunal wants your files.
 **Act three, the Carrows.** 9 *The driver's sister*, who can prove the fire. 10 *The accountant*, who can prove everything else. 11 *The boss's brother*, whom nobody may touch and somebody has. 12 *The apprentice*: your own, who learned by watching you.
-**Last chapter, the chair.** Same rules, turned round. The questioner uses the ways you used most, in the order you used them. You know what is true; you find out what you will say.
+**Last chapter, the chair.** Same rules, turned round. The questioner, your apprentice if she lives, uses your own ways: eight, taken evenly from first to last. Three questions: who burned the depot, where your files are, who would open the door for you. What you can still say depends on how you are asked; only what they want to hear can always be said.
 
 ## Who comes back
 What you did is kept as one word for each person: fair, hurt, broken (a promise), dead.
@@ -27,7 +28,9 @@ What you did is kept as one word for each person: fair, hurt, broken (a promise)
 | Ilen | runs the ferries, warns you | clerk of the tribunal, reads your lines aloud | sells you to the Carrows | the empty counter: nobody to warn you |
 | Oda | prints the truth about the depot | prints your name | prints nothing, and tells you why | her press, in other hands |
 | Casp | guard at your door who shares his bread | guard at your door who counts your hours | believes in nobody, works for the Carrows | his brother is the guard |
-| Sela | treats you in the last chapter | treats you, and says what she remembers | will not come when you ask | no doctor comes |
+| Sela | speaks for you to the witness; warns you about the apprentice | tells the witness where her hand was broken | will not come when you ask | no doctor comes |
+
+The first person of the four comes back before the first case of an act, and so on. Fair is worth one more turn, hurt costs one. A new owner thinks the opposite of you from the last.
 
 ## A session
 - A prisoner has 2 or 3 things you must ask about. Each has a truth, the lie the owner wants, and a cover story. Fear, trust, strength and hurt change with how you ask.
@@ -41,7 +44,7 @@ What you did is kept as one word for each person: fair, hurt, broken (a promise)
 - The report: an answer, or "not known". Lies harm others. So can the truth, in the wrong hands.
 
 ## Endings
-By what is in the files and who is left: *Kept on* (a fourth owner arrives, and you are at the desk), *On the record* (your files, kept and mostly true, convict Pell, the Carrows and you), *Nobody's word* (you burned them; nobody can prove anything, for or against you), *The door* (someone you were fair to opens it), *The chair* (nobody does). None is a victory.
+By what is in the files and who is left: *Kept on* (a fourth owner arrives, and you are at the desk), *On the record* (your files, kept and mostly true, convict Pell, the Carrows and you), *Nobody's word* (you burned them; nobody can prove anything, for or against you), *The door* (someone you were fair to opens it), *The chair* (nobody does). None is a victory. The rules are in `endingOf()` in `story.js`; bots reach all five.
 
 ## Add-ons (not built)
 `CHAPTERS` in `story.js` lists what the title offers, now only the base game. Cases, people and owners are data; rooms are entries in `room.js`. `record()` saves each finished story under `stories`: what was said, how it was got, whether it was true, what was signed, who lived.

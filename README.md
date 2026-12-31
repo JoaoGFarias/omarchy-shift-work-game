@@ -1,13 +1,13 @@
 # Shift Work
 
-A dark story game for adults, for Omarchy's Game Vibes. One building, three owners in ten years. You ask the questions there, whoever owns it. Act one, with four cases, can be played from start to end. The other acts are planned in [PLAN.md](PLAN.md).
+A dark story game for adults, for Omarchy's Game Vibes. One building, three owners in ten years. You ask the questions there, whoever owns it. Three acts, twelve cases, and a last chapter with five endings. People you meet come back, and remember what you did. The design, and two add-ons that are not built, are in [PLAN.md](PLAN.md).
 
 ![The interrogation room](screenshot.png)
 
 **Content warning.** Beatings, blood, injury, fear and death are shown, and people are harmed by lies. There is no sexual violence. The country, the organisations and the people are invented, and everyone is an adult. It is not a guide to anything: the choices are abstract, and hurting people here mostly gets you lies. The pictures can be toned down, before the start or in the options.
 
 ## Playing
-`← →` choose a way to ask, `↑ ↓` what to ask about, `Space` asks. `1`–`7` ask in one way at once. A threat, pain, ending a session and signing a report need a second press, and on a card with a choice nothing is chosen until you move to it. `C` holds the last answer against the file, `E` ends the session. `I` reads out where things stand, `Esc` pauses. Mouse and gamepad work too: A asks, X checks, Y ends, LB reads out. On the title, pause and options screens the stick or the cross goes from button to button, A presses and B goes back. The story is saved after every move.
+`← →` choose a way to ask, `↑ ↓` what to ask about, `Space` asks. `1`–`7` ask in one way at once. A threat, pain, ending a session and signing a report need a second press, and on a card with a choice nothing is chosen until you move to it. `C` holds the last answer against the file, `E` ends the session. `I` reads out where things stand, `Esc` pauses. Mouse and gamepad work too: A asks, X checks, Y ends, LB reads out. On the title, pause and options screens the stick or the cross goes from button to button, A presses and B goes back. The story is saved after every move. A story from the first version, which ended after act one, goes on into act two.
 
 Six languages: English, Portuguese, Spanish, French, German and Simplified Chinese. The translations were made by a machine and no native speaker has reviewed them. Corrections are welcome.
 
@@ -16,9 +16,9 @@ What has been checked for accessibility, and what a person still has to check, i
 ## Working on it
 Node 24 or newer, nothing to install. Edit `src/`, then `npm run build`; `index.html` is the result.
 
-- `src/session.js`: the rules of one session. `src/story.js`: people, cases and chapters as data, the story as a list of moves, saving, and the record of a finished story.
-- `src/room.js`, `src/prisoner.js`, `src/game.js`: the picture, the sound and the desk. `src/words.js`: every word.
-- `npm test`, `npm run coverage`, `npm run browser` (needs `playwright-cli`). `testlib/bots.js` plays the act in ten ways; the tests hold the game to its claim that patience finds more truth and cruelty does not.
+- `src/session.js`: the rules of one session. `src/story.js`: people, cases and acts as data, the story as a list of moves, the endings, saving, and the record of a finished story.
+- `src/room.js`, `src/prisoner.js`, `src/game.js`: the picture, the sound and the desk. `src/words*.js`: every word, one file for act one and what all acts share, and one each for acts two and three and the last chapter.
+- `npm test`, `npm run coverage`, `npm run browser` (needs `playwright-cli`). `testlib/bots.js` plays the whole story in ten ways and reaches every ending; the tests hold the game to its claim that patience finds more truth and cruelty does not.
 
 It keeps your story and a log on your computer and sends nothing anywhere.
 

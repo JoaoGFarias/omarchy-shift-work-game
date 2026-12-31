@@ -8,7 +8,7 @@ Work through the steps, tick the list at the end, and write what you find into t
 
 ## The game
 
-A story in one room, told in text with a 3D picture. In act one there are four prisoners. For each you must find out two or three things within a limited number of turns. There are seven ways to ask: Wait, Kindness, Promise, Trick, Pressure, Threat, Pain. You can compare an answer with the papers in the file. Then you sign a report, and read what came of it. At the end you keep or burn your files. Nothing is timed.
+A story in one room, told in text with a 3D picture. There are three acts with four prisoners each, and a last chapter in which you are questioned yourself. For each you must find out two or three things within a limited number of turns. There are seven ways to ask: Wait, Kindness, Promise, Trick, Pressure, Threat, Pain. You can compare an answer with the papers in the file. Then you sign a report, and read what came of it. After each act you decide what happens to your files. The third act has no paper: the report becomes what you tell the owner, and the file what you remember. Nothing is timed.
 
 ## Install and start
 
@@ -62,7 +62,7 @@ Gamepad (Xbox names): stick or cross = arrows, A = ask or press, X = check, Y = 
 - **Expect:** After the first press you hear "End the session: press again to do it", and the same for "Sign it". "THE REPORT" is announced; under each question its choices, including "Not known", say which is chosen. "WHAT CAME OF IT" is read in full.
 
 **5. Keyboard only: act one**
-- **Do:** Without the mouse, play all four cases to "END OF ACT ONE". Pause once and leave with Q; return and "Go on where you stopped".
+- **Do:** Without the mouse, play all four cases of act one to "END OF ACT ONE", then press the button at the end of that card and open the first case of act two. Pause once and leave with Q; return and "Go on where you stopped".
 - **Expect:** Everything works; focus is always visible; long cards scroll with ↑ ↓ or Space; the story is where you left it.
 
 **6. Keyboard only: acting by accident**
@@ -100,6 +100,11 @@ Gamepad (Xbox names): stick or cross = arrows, A = ask or press, X = check, Y = 
 - **Do:** In Options choose English, Português, Español, Français, Deutsch and 简体中文 in turn; check warning, a session, the report and end. Also "Automatic" with Chinese: `LANG=zh_CN.UTF-8 LANGUAGE=zh_CN chromium --lang=zh-CN --app="$(omarchy games vibes launch --url shift-work)"`.
 - **Expect:** No English left, no `{ }`, `undefined` or `NaN`, correct singular and plural ("1 turn left"), nothing cut off, Chinese characters not boxes, Orca in a fitting voice. A native speaker should judge the writing: here the words are the game.
 
+**14. The other rooms and the last chapter**
+- **Do:** Play on to the end, with the screen reader if you can (twelve cases; two to three sittings). In act two look at the bench and candles, in act three at the carpet and picture. In the last chapter, "THE CHAIR", choose your answers with ↑ ↓ and Space.
+- **Expect:** The first page of each new act says who owns the building now. In the third act "WHAT YOU KNOW" stands where the file was. In the chair, the question, how you are asked, and your state (fear, trust, strength) are spoken each time; replies you can no longer give are shown, say so in words, and are skipped by ↑ ↓; every reply but "Say nothing" needs a second press. The last page reads its opening aloud and can be scrolled to the end by keyboard.
+- **Please judge:** whether a screen reader user learns that some replies are gone, since they are disabled buttons.
+
 ## Checklist
 
 - [ ] 1. Title and warning with screen reader
@@ -115,17 +120,19 @@ Gamepad (Xbox names): stick or cross = arrows, A = ask or press, X = check, Y = 
 - [ ] 11. No sound-only cues, no time limits
 - [ ] 12. 200% zoom and small windows
 - [ ] 13. All six languages
+- [ ] 14. Acts two and three, and the chair
 
 ## What is already covered, and what is not
 
-**Automated checks** (`npm test`, `npm run browser`): the rules of a session, the story and saving have unit tests, and computer "players" check that cruelty finds no more truth than patience; every language has every text. A headless browser plays by keyboard and by a pretend gamepad as far as the first report, resumes, plays the act in six languages checking fit, checks that the warning is announced on its card, that Threat, Pain, ending and signing need a second press by key, mouse and gamepad, that held or repeated keys choose nothing on the telephone card, that a pretend gamepad reaches every button, checks focus on title and pause, that Movement Less takes effect, that Pictures is saved, and that the log holds no file paths.
+**Automated checks** (`npm test`, `npm run browser`): the rules of a session, the story and saving have unit tests, and computer "players" check that cruelty finds no more truth than patience; every language has every text. A headless browser plays by keyboard and by a pretend gamepad as far as the first report, resumes, plays the whole story to its last page, plays it again in six languages checking fit, checks that the warning is announced on its card, that Threat, Pain, ending and signing need a second press by key, mouse and gamepad, that held or repeated keys choose nothing on the telephone card, that a pretend gamepad reaches every button, checks focus on title and pause, that Movement Less takes effect, that Pictures is saved, and that the log holds no file paths.
 
 **Never tested by a person:** no real screen reader, no physical gamepad, no measurement of contrast or flashing, no native-speaker review (translations were made by a machine).
 
 **Known gaps:**
 - The picture of the prisoner is not described; their state is given in three words.
-- On the telephone card and the last card of the act, one press on a button you have moved to (or one click) is enough.
+- On the telephone card and the card about the files at the end of an act, one press on a button you have moved to (or one click) is enough.
 - Pressure asks at once, like the gentle ways.
+- In the last chapter, replies that are no longer possible are disabled buttons: the arrow keys skip them, and nothing says how many there are.
 
 ## How to report a finding
 
@@ -135,7 +142,7 @@ Write each finding at the end of this file, under "## Findings":
 - **Steps to reproduce:** what you did, starting from opening the game
 - **Expected:**
 - **Actual:** (name of a screenshot or short recording if it helps)
-- **Severity:** *blocker*: someone using that method or setting cannot start, play or finish the act, or flashing could harm someone, or violent pictures show after they were turned down. *major*: they can play, but miss information needed to play well, or do something by accident, or need help. *minor*: awkward or cosmetic.
+- **Severity:** *blocker*: someone using that method or setting cannot start, play or finish the game, or flashing could harm someone, or violent pictures show after they were turned down. *major*: they can play, but miss information needed to play well, or do something by accident, or need help. *minor*: awkward or cosmetic.
 - **Setup:** theme, language, zoom, Orca or gamepad model, pictures full or toned down
 - **Log:** Options, Log, Save as a file, and keep it with this file. Read it first; it should hold no personal details.
 
