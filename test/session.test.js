@@ -93,7 +93,7 @@ test('your own ways come back, evenly from first to last', () => {
   assert.deepEqual(myWays(WAY_NAMES), ['patience', 'kindness', 'bargain', 'trick', 'trick', 'pressure', 'threat', 'pain'].map((_, i) => WAY_NAMES[Math.floor((i + 0.5) * 7 / 8)]));
 });
 test('asked gently, you can say anything; under pain only what they want, and then nothing', () => {
-  const s = newChair(myWays(['patience'])); assert.deepEqual([s.used, s.q, s.fear, s.trust, s.strength, s.hurt, wayNow(s), answers(s)], [1, 0, 28, 29, 82, 0, 'patience', '012-']);
+  const s = newChair(myWays(['patience'])); assert.deepEqual([s.died, s.over], [false, false]); assert.deepEqual([s.used, s.q, s.fear, s.trust, s.strength, s.hurt, wayNow(s), answers(s)], [1, 0, 28, 29, 82, 0, 'patience', '012-']);
   const p = newChair(myWays(['pain'])); assert.deepEqual([p.fear, p.trust, p.strength, p.hurt, answers(p)], [63, 0, 59, 30, '1-']); say_(p, '-'); assert.deepEqual([p.strength, p.silent, p.used, p.q, answers(p)], [38, 1, 2, 0, '1-']); say_(p, '1'); assert.deepEqual([p.strength, p.said, answers(p), p.over], [17, [1], '1', false]); say_(p, '1'); assert.deepEqual([p.died, p.over, p.said], [true, true, [1, 1]]);
 });
 test('three answers end it, and so does the last turn', () => {

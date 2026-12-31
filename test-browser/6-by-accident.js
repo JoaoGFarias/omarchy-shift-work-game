@@ -22,12 +22,14 @@ async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); for (let i
 
   // Pain, a threat, the end of the session: twice, and not in one go.
   const room = async () => { T.reset(7); T.go('go'); await idle(); await frames(); }, used = () => T.tale.session.used, hint = () => $('hint').textContent, wants = () => hint().includes(T.words.sure.replace('{what}', '').trim());
+  // Two presses in quick succession. On a slow computer they may come far enough apart to count as meant: then once more.
+  const twice = async once => { for (let n = 0; n < 8; n++) { await room(); const from = performance.now(); await once(); await once(); if (performance.now() - from < 350) return; } };
   for (const [name, once] of [['pain7', () => key('7', 'Digit7')], ['threat6', () => key('6', 'Digit6')], ['painMouse', async () => { $('ways').children[6].click(); await frames(); }], ['painPad', async () => { if (!$('ways').children[6].classList.contains('on')) await tap(14); await tap(0); }]]) {
-    await room(); await once(); await once(); await idle(); out[`${name}Waits`] = used() === 0 && wants(); await wait(450); await once(); out[`${name}Does`] = used() === 1; await idle(); await once(); await idle(); out[`${name}Again`] = used() === 1;
+    await twice(once); await idle(); out[`${name}Waits`] = used() === 0 && wants(); await wait(450); await once(); out[`${name}Does`] = used() === 1; await idle(); await once(); await idle(); out[`${name}Again`] = used() === 1;
   }
   await room(); await held('7', 'Digit7'); await wait(450); for (let i = 0; i < 9; i++) await down('7', 'Digit7', true); await up('7', 'Digit7'); await idle(); out.heldPain = used() === 0;
   await room(); await key('7', 'Digit7'); await wait(450); await key('6', 'Digit6'); await idle(); out.otherStartsOver = used() === 0; await key('1', 'Digit1'); out.waitIsQuick = used() === 1;
-  for (const [name, once] of [['endKey', () => key('e', 'KeyE')], ['endPad', () => tap(3)], ['endMouse', async () => { $('end-it').click(); await frames(); }]]) { await room(); await once(); await once(); out[`${name}Waits`] = !T.card && wants(); await wait(450); await once(); out[`${name}Does`] = T.card === 'report'; }
+  for (const [name, once] of [['endKey', () => key('e', 'KeyE')], ['endPad', () => tap(3)], ['endMouse', async () => { $('end-it').click(); await frames(); }]]) { await twice(once); out[`${name}Waits`] = !T.card && wants(); await wait(450); await once(); out[`${name}Does`] = T.card === 'report'; }
 
   // The report
   const sign = () => $('card-picks').querySelector('button:last-of-type'); for (let i = 0; i < 12; i++) await space(); out.reportWaits = T.card === 'report'; await key('ArrowUp', 'ArrowUp'); out.onSign = document.activeElement === sign();
