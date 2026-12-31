@@ -53,3 +53,8 @@ By what is in the files and who is left: *Kept on* (a fourth owner arrives, and 
 
 ## Limits
 Agreed and fixed: no real country, group, person or event; no sexual violence or humiliation; no methods, no amounts, no advice; cruelty never finds more truth; a warning first; pictures can be toned down.
+
+## Where it stands (31 December 2026)
+**Done:** all three acts, the chair and the five endings, in six languages. Unit tests, 100% coverage of the rules, and the browser checks pass.
+**Unchecked:** a full mutation run found eight unnoticed changes in `story.js`. Seven have a new test and one was simplified away, but no run has confirmed it yet. No person has played acts two and three, and no native speaker has read the translations. The endings *Kept on*, *The door*, *Nobody's word* and *The chair* were reached by bots, and only *On the record* was looked at in a picture. Nor was the chair with the apprentice asking.
+**Next:** a person plays it whole; the accessibility audit; then the two add-ons.
