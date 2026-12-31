@@ -13,7 +13,7 @@ const said = (t, q, answer, way = 'patience') => t.session.heard.push({ q, answe
 
 test('every person, question, answer, paper and consequence has its words', () => {
   const need = ['w', 'h', 'd'].flatMap(k => WAY_NAMES.map(w => `${k}_${w}`));
-  for (const c of CHAPTERS) { need.push(`ch_${c.id}`, `ch_${c.id}Says`, 'chair', ...['0', '1', '2', '00', '00_never', '01', '02', '10_keep', '10_give', '10_burn', '11', '12', '20', '20_none', '21', '22', 'intro_wyn', 'intro_stranger', 'rule', 'say', 'gone', 'silent', 'found', 'named', 'named_wyn', 'many', 'gone_'].map(k => `x_${k}`), ...[...WAY_NAMES, 'wyn', 'stranger'].map(k => `y_${k}`), ...ENDINGS.flatMap(e => [`z_${e}`, `z_${e}2`, `z_${e}Title`]), 'z_door_wyn', 'z_chair_out');
+  for (const c of CHAPTERS) { need.push(`ch_${c.id}`, `ch_${c.id}Says`, 'chair', ...['0', '1', '2', '00', '00_never', '01', '02', '10_keep', '10_give', '10_burn', '11', '12', '20', '20_none', '21', '22', 'intro_wyn', 'intro_stranger', 'rule', 'say', 'gone', 'silent', 'gone_silent', 'found', 'named', 'named_wyn', 'many', 'gone_'].map(k => `x_${k}`), ...[...WAY_NAMES, 'wyn', 'stranger'].map(k => `y_${k}`), ...ENDINGS.flatMap(e => [`z_${e}`, `z_${e}2`, `z_${e}Title`]), 'z_door_wyn', 'z_chair_out');
     for (const a of c.acts) {
       const own = k => a.owner === 'bureau' ? k : `${k}_${a.owner}`; assert.ok(OWNERS.includes(a.owner)); for (const id of a.cases) assert.equal(CASES[id].owner, a.owner);
       need.push(...a.ends, ...['pell', 'moreSays', 's_stall', 's_harl', 'noLine', 'diedReport', 'favour0', 'favour1', 'favour2', 'nightTitle', 'night1', 'night2', 'e_door', 'endTitle', ...a.ends.map(e => `e_${e}`)].map(own), a.owner === 'bureau' ? 'act1' : `act_${a.owner}`);
@@ -72,6 +72,7 @@ test('an act ends with the files, and the next owner thinks the opposite of the 
 test('a story that stopped where the game once ended goes on into act two', () => {
   const t = playThrough(BOTS.gentle, 7), old = { v: 1, chapter: 'base', seed: 7, moves: t.moves.slice(0, t.moves.indexOf('keep') + 1), end: 'keep', next: 'water' }, on = restore(old); assert.equal(on.phase, 'dawn'); assert.equal(on.files.length, 4); move(on, 'go'); assert.equal(caseOf(on).id, 'director');
 });
+test('who comes back before which case', () => assert.deepEqual(Object.values(CASES).filter(c => c.back).map(c => `${c.id} ${c.back}`), ['director ilen', 'guard casp', 'quartermaster oda', 'witness sela', 'sister ilen', 'accountant oda', 'brother casp', 'apprentice sela']));
 test('someone you were fair to is worth a turn, and someone you hurt costs one', () => {
   const at = memory => { const t = newTale(1); t.at = 4; t.files = [{ who: 'oda', memory: 'hurt' }, { who: 'ilen', memory }]; move(t, 'go'); return [memoryOf(t, 'ilen'), turnsOf(t), t.session.turns]; };
   assert.deepEqual(['fair', 'hurt', 'broken', 'dead'].map(at), [['fair', 10, 10], ['hurt', 8, 8], ['broken', 9, 9], ['dead', 9, 9]]); const t = newTale(1); assert.deepEqual([memoryOf(t, 'ilen'), turnsOf(t)], [undefined, 8]);

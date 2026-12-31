@@ -25,7 +25,7 @@ const oldStory = () => { if (FIXED_SEED) return null; const now = restore(saved.
 function save_() { if (!FIXED_SEED && tale.phase !== 'end') saved.set('state', keep(tale)); }
 function reset() {
   const old = wantFresh ? null : oldStory(); wantFresh = false; tale = old ?? newTale(FIXED_SEED ? _seed : Math.floor(Math.random() * 2 ** 32)); warned = !!old; asking = wayAt = 0; said_ = ['', '']; busyFor = 0; sure = null; shownCard = null; dripped = 0; for (const m of spots_) m.visible = false;
-  dressTitle(); if (old && ['room', 'report', 'after', 'chair'].includes(old.phase)) { dressRoom(roomNow()); seat(old.phase === 'chair' ? askerOf(old) : caseOf(old).who); } if (old && old.phase === 'room') { if (!old.session.died) said_ = ['', say(`o_${old.session.id}`)]; } paint();
+  dressTitle(); if (old && ['room', 'report', 'after', 'chair'].includes(old.phase)) { dressRoom(roomNow()); seat(old.phase === 'chair' ? askerOf(old) : caseOf(old).who, old.phase === 'chair'); } if (old && old.phase === 'room') { if (!old.session.died) said_ = ['', say(`o_${old.session.id}`)]; } paint();
 }
 function dressTitle() {
   const old = oldStory(); $('begin').hidden = !!old; $('old-story').hidden = !old;
@@ -86,7 +86,7 @@ function cardNow() {
   if (tale.phase === 'dawn') return { id: `dawn${n}`, over: actName(), name: own('endTitle'), text: actText(), picks: [{ text: say('next'), act: () => go('go') }] };
   if (tale.phase === 'chair') {
     const c = tale.chair, asker = say(`y_${askerOf(tale)}`), can = moves(tale), lines = { 0: truthOf(c.q), 1: say(`x_${c.q}1`), 2: say(`x_${c.q}2`), '-': say('x_silent') };
-    return { id: `chair${c.used}`, over: say('chair'), name: say(`x_${c.q}`), text: [...c.used === 1 ? [say(`x_intro_${askerOf(tale)}`), say('x_rule')] : [], say(`y_${wayNow(c)}`, { who: asker }), signsOf(c).join(' · ')], picks: Object.entries(lines).sort(([a], [b]) => '012-'.indexOf(a) - '012-'.indexOf(b)).map(([k, text]) => { const m = `say:${k}`, off = !can.includes(m); return { line: true, off, text: off ? say('withNote', { text, note: say('x_gone') }) : sure?.id === m ? sure.text : text, act: () => { if (k === '-' || again(m, say('x_say'))) go(m); } }; }) };
+    return { id: `chair${c.used}`, over: say('chair'), name: say(`x_${c.q}`), text: [...c.used === 1 ? [say(`x_intro_${askerOf(tale)}`), say('x_rule')] : [], say(`y_${wayNow(c)}`, { who: asker }), signsOf(c).join(' · ')], picks: Object.entries(lines).sort(([a], [b]) => '012-'.indexOf(a) - '012-'.indexOf(b)).map(([k, text]) => { const m = `say:${k}`, off = !can.includes(m); return { line: true, off, text: off ? say('withNote', { text, note: say(k === '-' ? 'x_gone_silent' : 'x_gone') }) : sure?.id === m ? sure.text : text, act: () => { if (k === '-' || again(m, say('x_say'))) go(m); } }; }) };
   }
   if (tale.phase === 'end') return { id: 'end', over: say('chair'), name: say(`z_${tale.end}Title`), text: endText(), picks: [{ text: say('toTitle'), act: () => { reset(); show('title'); } }] };
   return null;
@@ -97,11 +97,13 @@ const truthOf = q => q === 0 ? say(knowsFire(tale) ? 'x_00' : 'x_00_never') : q 
 // The last page: how it ended, what your three answers did, the twelve people, and the numbers of all three acts.
 function endText() {
   const gave = told(tale), friend = openerOf(tale), some = [gave.files && say('x_found'), gave.friend && say(gave.friend === 'wyn' ? 'x_named_wyn' : 'x_named', { who: WHO(gave.friend) }), gave.many && say('x_many')].filter(Boolean), z = tale.end === 'door' && friend === 'wyn' ? 'z_door_wyn' : tale.end === 'chair' && tale.chair.died ? 'z_chair_out' : `z_${tale.end}`;
-  return [say(z, { who: friend ? WHO(friend) : '' }), say(`z_${tale.end}2`), ...some.length ? [{ head: say('cameOf') }, ...some] : [], ...accountText(tale.files, gave).slice(0, 7 + tale.files.length)];
+  return [say(z, { who: friend ? WHO(friend) : '' }), say(`z_${tale.end}2`), ...some.length ? [{ head: say('cameOf') }, ...some] : [], ...accountText(tale.files, gave).slice(0, 6 + tale.files.length)];
 }
 function accountText(files, gave) {
   const t = tally({ files }); if (gave) { t.hit += (gave.friend ? 1 : 0) + (gave.many ? 11 : 0); }
-  return [{ head: say('people') }, ...files.map(f => gave?.friend === f.who ? say('x_gone_', { who: WHO(f.who) }) : say(`m_${f.who}_${f.memory}`)), { head: say('account') }, say('accountSays'), { list: [say('t_rough', { n: t.rough, right: t.roughTrue }), say('t_calm', { n: t.calm, right: t.calmTrue }), say('t_hit', { n: t.hit }), say('t_dead', { n: t.dead })] },
+  const line = f => gave?.friend === f.who ? say('x_gone_', { who: WHO(f.who) }) : say(`m_${f.who}_${f.memory}`);
+  // On the last page each act has its own heading, because years lie between them.
+  return [...gave ? CHAPTERS[0].acts.flatMap((a, n) => [{ head: say(n ? `act_${a.owner}` : 'act1') }, ...actFiles(tale, n).map(line)]) : [{ head: say('people') }, ...files.map(line)], { head: say('account') }, say('accountSays'), { list: [say('t_rough', { n: t.rough, right: t.roughTrue }), say('t_calm', { n: t.calm, right: t.calmTrue }), say('t_hit', { n: t.hit }), say('t_dead', { n: t.dead })] },
     ...files.flatMap(f => [{ head: WHO(f.who) }, ...f.heard.map(h => { const { asks } = CASES[f.id], k = `${f.id}_${asks[h.q].id}`; return { said: say('withNote', { text: say(`a_${k}${h.answer}`), note: [mark(h), say(h.answer === 0 ? 'wasTrue' : 'wasFalse'), f.report[h.q] === h.answer && say(CASES[f.id].owner === 'carrow' ? 'signed_carrow' : 'signed')].filter(Boolean).join(' · ') }), false: h.answer !== 0 }; })])];
 }
 // Input for a card: with one button Space goes on; with more it chooses nothing until the player has moved to one.
@@ -130,7 +132,7 @@ function go(text) {
   if (what === 'sign') { noise(0.25, 0.06, 3500); }
   if (before === 'brief') { seat(def.who); man.group.visible = true; cup.userData.given = 0; asking = wayAt = 0; act.way = null; dripped = 0; for (const m of spots_) m.visible = false; said_ = ['', say(`o_${def.id}`)]; walk(4); tell(flow([said_[1], say('turns', { n: s.turns }), ...signsOf(s)])); }
   if (what === 'say') { noise(0.2, 0.05, 2600); if (tale.phase === 'chair' && wayNow(tale.chair) === 'pain') { knock(0.5); act.struck = 2; if (!toned) shake = 0.12; } }
-  if (before === 'dawn' && tale.phase === 'chair') { seat(askerOf(tale)); walk(4); }
+  if (before === 'dawn' && tale.phase === 'chair') { seat(askerOf(tale), true); walk(4); }
   if (tale.phase === 'night') man.group.visible = false;
   if (tale.phase === 'end') { keepStory(); log('info', 'story', tally(tale)); }
   if (busyFor) act.other ??= false; paint(); if (!shownCard && before !== 'room') $('ways').children[wayAt].focus({ preventScroll: true });

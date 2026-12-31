@@ -28,8 +28,9 @@ function headShape(scale, cut) {
 }
 const LIMB = new THREE.CapsuleGeometry(1, 1, 8, 20), UP = new THREE.Vector3(0, 1, 0), between = (m, a, b, r) => { const d = b.clone().sub(a), n = d.length(); m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(UP, d.normalize()); m.scale.set(r, n / 3 + r * 0.6, r); };
 let man = null;
-function seat(id) {
-  if (man?.id === id) return; if (man) scene.remove(man.group);
+// In the last chapter someone else sits there and asks: no handcuffs, and the lamp keeps the face dark.
+function seat(id, asks = false) {
+  if (man?.id === id && man.asks === asks) return; if (man) scene.remove(man.group);
   const L = LOOKS[id], tone = blend_(L.skin, PALETTE.foreground, 0.06), skin = matt(tone, 0.6), cloth = matt(blend_(L.cloth, PALETTE.background, 0.12), 0.95), collar = matt(blend_(L.collar, L.cloth, 0.45), 0.9), hair = matt(L.hair, 0.85, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), wood = matt(ROOMS[dressed].wood, 0.7), group = new THREE.Group(); scene.add(group);
   const chair = new THREE.Group(); block(chair, wood, 0, 0.44, -0.86, 0.46, 0.04, 0.44); for (const x of [-0.2, 0.2]) { block(chair, wood, x, 0.7, -1.09, 0.04, 1.0, 0.04); block(chair, wood, x, 0.22, -0.68, 0.04, 0.44, 0.04); } for (const y of [0.78, 0.98, 1.14]) block(chair, wood, 0, y, -1.09, 0.4, 0.06, 0.025); group.add(chair);
   const hips = new THREE.Group(); hips.position.set(0, 0.5, -0.84); group.add(hips);
@@ -55,8 +56,9 @@ function seat(id) {
   const arms = [-1, 1].map(side => { const upperArm = new THREE.Mesh(LIMB, cloth), fore = new THREE.Mesh(LIMB, cloth), hand = new THREE.Group(), palm = new THREE.Mesh(new THREE.SphereGeometry(0.042, 24, 18), skin); palm.scale.set(0.85, 0.42, 1.05); hand.add(palm); const fingers = []; for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.0082, 0.05, 6, 12).rotateX(Math.PI / 2), skin); f.position.set((i - 1.5) * 0.0172, 0, 0.055 - Math.abs(i - 1.3) * 0.004); f.castShadow = true; hand.add(f); fingers.push(f); } const th = new THREE.Mesh(new THREE.CapsuleGeometry(0.0095, 0.034, 6, 12).rotateX(Math.PI / 2), skin); th.position.set(-side * 0.036, 0, 0.022); th.rotation.y = -side * 0.6; hand.add(th); const iron = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.0055, 10, 28), matt('#8d939c', 0.3, { metalness: 0.7 })); iron.position.z = -0.045; hand.add(iron); for (const m of [upperArm, fore, palm]) m.castShadow = m.receiveShadow = true; group.add(upperArm, fore, hand); return { side, upperArm, fore, hand, fingers }; });
   const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.2, 10).rotateZ(Math.PI / 2), matt('#8d939c', 0.3, { metalness: 0.7 })); group.add(bar);
   for (const x of [-1, 1]) { const thigh = new THREE.Mesh(LIMB, matt('#2c2e34', 0.95)), shin = new THREE.Mesh(LIMB, thigh.material); between(thigh, new THREE.Vector3(x * 0.09, 0.5, -0.82), new THREE.Vector3(x * 0.13, 0.5, -0.42), 0.075); between(shin, new THREE.Vector3(x * 0.13, 0.48, -0.42), new THREE.Vector3(x * 0.13, 0.06, -0.46), 0.055); thigh.castShadow = shin.castShadow = true; group.add(thigh, shin); }
-  man = { id, group, chest, neck, head, face, eyes, lids, brows, mouth, upper, under, hole, arms, bar, tone, skin, L, now: { fear: 0.4, trust: 0.2, strength: 0.8 }, breath: 0, hit: 0, flinch: 0, talk: 0, blink: 2, away: 0, wounds: -1, dead: 0 };
-  paintFace(0, false);
+  man = { id, asks, group, chest, neck, head, face, eyes, lids, brows, mouth, upper, under, hole, arms, bar, tone, skin, L, now: { fear: 0.4, trust: 0.2, strength: 0.8 }, breath: 0, hit: 0, flinch: 0, talk: 0, blink: 2, away: 0, wounds: -1, dead: 0 };
+  paintFace(0, false); if (!asks) return;
+  group.traverse(o => { if (o.material?.metalness > 0.3) o.visible = false; }); head.traverse(o => { if (o.material) { o.material = o.material.clone(); o.material.color.multiplyScalar(0.07); } });
 }
 // Skin, with bruises and blood that stay for as long as the session does.
 function paintFace(wounds, less) {
@@ -82,7 +84,7 @@ function livePrisoner(dt, s, less) {
   const wide = clamp(0.6 + n.fear * 0.62 - weak * 0.45 - shy * 0.9 - hit * 0.9, 0.04, 1.3) * (m.blink < 0 ? 0.05 : 1) * (1 - d * 0.75), swollen = m.wounds > 1 ? 0.45 : 1;
   m.lids.forEach(([top, low], i) => { const o = wide * (i ? swollen : 1); top.rotation.x = 0.5 - o * 0.95; low.rotation.x = Math.PI + 0.42 + o * 0.12; }); for (const e of m.eyes) e.rotation.set(weak * 0.1 + (1 - n.trust) * 0.16 - 0.05, n.gaze * 0.9, 0);
   m.brows.forEach((b, i) => { const x = i ? 1 : -1; b.rotation.z = x * (-0.12 - n.fear * 0.42 - hit * 0.3 + (shy + hit) * 0.35) * live; b.position.y = 0.033 + n.fear * 0.004 * live - (hit + shy) * 0.005; });
-  const open = clamp((m.talk > 0 && !still ? 0.35 + 0.35 * Math.sin(m.talk * 17) * Math.sin(m.talk * 7.3) : 0) + n.fear * 0.12 + weak * 0.14 + hit * 0.5 + d * 0.2, 0, 1); m.upper.position.y = 0.0012 + open * 0.003; m.under.position.y = -0.0012 - open * 0.0085; m.hole.scale.y = 0.05 + open * 0.38; m.hole.position.y = -open * 0.003; m.mouth.scale.x = 1 - open * 0.14 + shy * 0.1; paintFace(s.blows + (s.harl ? 2 : 0), less);
+  const open = clamp((m.talk > 0 && !still ? 0.35 + 0.35 * Math.sin(m.talk * 17) * Math.sin(m.talk * 7.3) : 0) + n.fear * 0.12 + weak * 0.14 + hit * 0.5 + d * 0.2, 0, 1); m.upper.position.y = 0.0012 + open * 0.003; m.under.position.y = -0.0012 - open * 0.0085; m.hole.scale.y = 0.05 + open * 0.38; m.hole.position.y = -open * 0.003; m.mouth.scale.x = 1 - open * 0.14 + shy * 0.1; paintFace(m.asks ? 0 : s.blows + (s.harl ? 2 : 0) + (PEOPLE[m.id].hurt ? 1 : 0), less);
   // Arms: the shoulder moves with the body, the hand stays on the table, the elbow finds its place between them.
   m.group.updateMatrixWorld(true); const pull = n.fear * 0.05 + shy * 0.07 + hit * 0.05;
   for (const { side, upperArm, fore, hand, fingers } of m.arms) {
