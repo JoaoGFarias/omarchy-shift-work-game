@@ -14,7 +14,7 @@ function aim(dt) {
   const s = tale.session, talk = state === 'playing' && tale.phase === 'room', lean = act.way === 'pressure' && act.t < SECONDS_ && !calm() ? 0.16 : 0;
   // From the head to the hands, everything must fit between the bar at the top and the talk below.
   if (talk && !shownCard) { const top = $('bar').offsetTop + $('bar').offsetHeight + 6, end = $('talk').offsetTop - 6; aim.free = Math.max(0.2, (end - top) / innerHeight); aim.file = $('file').offsetWidth / 2 + 12; aim.low = innerHeight / 2 - (top + end) / 2; } else if (!talk) { aim.file = aim.low = 0; aim.free = 0.6; }
-  const z = talk ? clamp(1.02 / aim.free - 0.75, 0.95, 2.1) - lean : 1.9; camera.position.set(near_(camera.position.x, talk ? 0 : 0.35, 3, dt), near_(camera.position.y, talk ? 1.36 : 1.5, 3, dt), near_(camera.position.z, z, 3, dt)); camera.lookAt(0, talk ? 1.1 : 1.05, -0.6);
+  const z = talk ? clamp(1.16 / aim.free - 0.75, 0.95, 2.1) - lean : 1.9; camera.position.set(near_(camera.position.x, talk ? 0 : 0.35, 3, dt), near_(camera.position.y, talk ? 1.36 : 1.5, 3, dt), near_(camera.position.z, z, 3, dt)); camera.lookAt(0, 1.05, -0.6);
   camera.setViewOffset(innerWidth, innerHeight, aim.file, aim.low, innerWidth, innerHeight);
   return s;
 }
