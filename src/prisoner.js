@@ -58,7 +58,8 @@ function seat(id, asks = false) {
   for (const x of [-1, 1]) { const thigh = new THREE.Mesh(LIMB, matt('#2c2e34', 0.95)), shin = new THREE.Mesh(LIMB, thigh.material); between(thigh, new THREE.Vector3(x * 0.09, 0.5, -0.82), new THREE.Vector3(x * 0.13, 0.5, -0.42), 0.075); between(shin, new THREE.Vector3(x * 0.13, 0.48, -0.42), new THREE.Vector3(x * 0.13, 0.06, -0.46), 0.055); thigh.castShadow = shin.castShadow = true; group.add(thigh, shin); }
   man = { id, asks, group, chest, neck, head, face, eyes, lids, brows, mouth, upper, under, hole, arms, bar, tone, skin, L, now: { fear: 0.4, trust: 0.2, strength: 0.8 }, breath: 0, hit: 0, flinch: 0, talk: 0, blink: 2, away: 0, wounds: -1, dead: 0 };
   paintFace(0, false); if (!asks) return;
-  group.traverse(o => { if (o.material?.metalness > 0.3) o.visible = false; }); head.traverse(o => { if (o.material) { o.material = o.material.clone(); o.material.color.multiplyScalar(0.07); } });
+  const dark = new THREE.MeshBasicMaterial({ color: '#101014' }), lit = new Set(arms.flatMap(a => { const all = []; a.hand.traverse(o => all.push(o)); return all; }));
+  group.traverse(o => { if (o.material?.metalness > 0.3) o.visible = false; else if (o.isMesh && !lit.has(o) && !chair.children.includes(o)) o.material = dark; }); for (const o of [...eyes, ...brows, mouth]) o.visible = false;
 }
 // Skin, with bruises and blood that stay for as long as the session does.
 function paintFace(wounds, less) {

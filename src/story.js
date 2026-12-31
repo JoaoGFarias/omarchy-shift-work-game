@@ -138,7 +138,7 @@ export function move(t, text) {
     if (t.phase === 'brief') { t.session = newSession({ ...def, turns: turnsOf(t) }, personOf(t)); t.phase = 'room'; }
     else if (t.phase === 'after' && actNow(t).cases.at(-1) === def.id) t.phase = 'night';
     // The next owner has read what the last one thought of you, and thinks the opposite.
-    else if (t.phase === 'dawn' && t.at + 1 === casesOf(t).length) { t.phase = 'chair'; t.chair = newChair(myWays(waysOf(t))); }
+    else if (t.at + 1 === casesOf(t).length) { t.phase = 'chair'; t.chair = newChair(myWays(waysOf(t))); }
     else { if (t.phase === 'dawn') t.standing = 1 - favour(t); t.at++; t.phase = 'brief'; }
   }
   if (what === 'ask') ask(s, def, personOf(t), q, b, luck);
