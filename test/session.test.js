@@ -1,7 +1,7 @@
 // The rules of the room. The claims the game makes about cruelty are checked here, not only hoped for.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MORE, WAYS, WAY_NAMES, answerOrder, ask, canCheck, check, feel, honesty, latest, moreTime, newSession, openness, ordered, step3 } from '../src/session.js';
+import { MORE, WAYS, WAY_NAMES, answerOrder, ask, canCheck, canSay, check, feel, honesty, latest, moreTime, myWays, newChair, newSession, openness, ordered, say_, step3, wayNow } from '../src/session.js';
 import { CASES, PEOPLE } from '../src/story.js';
 
 const def = CASES.courier, plain = { fear: 50, trust: 50, strength: 80, nerves: 1, frail: 1, keen: 0.3 }, start = (more = {}) => Object.assign(newSession(def, plain), more);
@@ -86,3 +86,18 @@ test('obeying hurts them, refusing costs you, and lying about it is a gamble', (
 test('there is more time, but it is remembered', () => { const s = start({ turns: 0 }); moreTime(s); assert.deepEqual([s.turns, s.late, s.last.what], [MORE, true, 'more']); });
 test('a state is told in three steps', () => { assert.deepEqual([0, 33, 34, 66, 67, 100].map(step3), [0, 0, 1, 1, 2, 2]); });
 test('everyone in the chair is an adult', () => { for (const p of Object.values(PEOPLE)) assert.ok(p.age >= 21); assert.deepEqual(WAY_NAMES, Object.keys(WAYS)); });
+// ---- The chair ----
+const answers = s => Object.entries(canSay(s)).filter(([, can]) => can).map(([k]) => k).join('');
+test('your own ways come back, evenly from first to last', () => {
+  assert.deepEqual(myWays([]), Array(8).fill('patience')); assert.deepEqual(myWays(['pain']), Array(8).fill('pain')); assert.deepEqual(myWays([...Array(8).fill('trick'), ...Array(8).fill('pain')]), [...Array(4).fill('trick'), ...Array(4).fill('pain')]);
+  assert.deepEqual(myWays(WAY_NAMES), ['patience', 'kindness', 'bargain', 'trick', 'trick', 'pressure', 'threat', 'pain'].map((_, i) => WAY_NAMES[Math.floor((i + 0.5) * 7 / 8)]));
+});
+test('asked gently, you can say anything; under pain only what they want, and then nothing', () => {
+  const s = newChair(myWays(['patience'])); assert.deepEqual([s.used, s.q, s.fear, s.trust, s.strength, s.hurt, wayNow(s), answers(s)], [1, 0, 28, 29, 82, 0, 'patience', '012-']);
+  const p = newChair(myWays(['pain'])); assert.deepEqual([p.fear, p.trust, p.strength, p.hurt, answers(p)], [63, 0, 59, 30, '1-']); say_(p, '-'); assert.deepEqual([p.strength, p.silent, p.used, p.q, answers(p)], [38, 1, 2, 0, '1-']); say_(p, '1'); assert.deepEqual([p.strength, p.said, answers(p), p.over], [17, [1], '1', false]); say_(p, '1'); assert.deepEqual([p.died, p.over, p.said], [true, true, [1, 1]]);
+});
+test('three answers end it, and so does the last turn', () => {
+  const s = newChair(myWays([])); for (const a of ['0', '2', '1']) { assert.equal(s.over, false); say_(s, a); } assert.deepEqual([s.over, s.died, s.said, s.used], [true, false, [0, 2, 1], 3]);
+  const q = newChair(myWays([])); for (let i = 0; i < 8; i++) { assert.equal(q.over, false); say_(q, '-'); } assert.deepEqual([q.over, q.said, q.silent, q.used], [true, [], 8, 8]);
+});
+test('what can be said changes at its limits', () => { const at = more => answers({ ways: ['trick'], used: 1, fear: 0, trust: 0, strength: 100, hurt: 0, ...more }); assert.deepEqual([at({ hurt: 20 }), at({ hurt: 21 }), at({ hurt: 69 }), at({ hurt: 60, fear: 10 }), at({ strength: 34 }), at({ strength: 33 })], ['012-', '12-', '12-', '1-', '012-', '012']); });

@@ -2,18 +2,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { CASES, CHAPTERS, OWNERS, PEOPLE, actFiles, actNow, actOf, caseOf, earlier, favour, keep, lied, memoryOf, move, moves, newTale, record, restore, tally, turnsOf } from '../src/story.js';
+import { CASES, CHAPTERS, ENDINGS, OWNERS, PEOPLE, actFiles, actNow, actOf, askerOf, caseOf, earlier, favour, filesAre, keep, knowsFire, lied, memoryOf, move, moves, newTale, openerOf, record, restore, signedTrue, tally, told, turnsOf, waysOf } from '../src/story.js';
 import { WAY_NAMES } from '../src/session.js';
 import { BOTS, bot, measure, playThrough } from '../testlib/bots.js';
 
-const WORDS = new Function(`${['words', 'words-water', 'words-carrow'].map(f => fs.readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8')).join('\n')}\nreturn WORDS`)();
+const WORDS = new Function(`${['words', 'words-water', 'words-carrow', 'words-chair'].map(f => fs.readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8')).join('\n')}\nreturn WORDS`)();
 const CASE_COUNT = CHAPTERS[0].acts.flatMap(a => a.cases).length;
 const go = (t, ...list) => { for (const m of list) move(t, m); return t; }, inRoom = (at = 0, more = {}) => { const t = newTale(3); t.at = at; move(t, 'go'); Object.assign(t.session, more); return t; };
 const said = (t, q, answer, way = 'patience') => t.session.heard.push({ q, answer, way, hurt: false, sealed: way === 'bargain', checked: null });
 
 test('every person, question, answer, paper and consequence has its words', () => {
   const need = ['w', 'h', 'd'].flatMap(k => WAY_NAMES.map(w => `${k}_${w}`));
-  for (const c of CHAPTERS) { need.push(`ch_${c.id}`, `ch_${c.id}Says`);
+  for (const c of CHAPTERS) { need.push(`ch_${c.id}`, `ch_${c.id}Says`, 'chair', ...['0', '1', '2', '00', '00_never', '01', '02', '10_keep', '10_give', '10_burn', '11', '12', '20', '20_none', '21', '22', 'intro_wyn', 'intro_stranger', 'rule', 'say', 'gone', 'silent', 'found', 'named', 'named_wyn', 'many', 'gone_'].map(k => `x_${k}`), ...[...WAY_NAMES, 'wyn', 'stranger'].map(k => `y_${k}`), ...ENDINGS.flatMap(e => [`z_${e}`, `z_${e}2`, `z_${e}Title`]), 'z_door_wyn', 'z_chair_out');
     for (const a of c.acts) {
       const own = k => a.owner === 'bureau' ? k : `${k}_${a.owner}`; assert.ok(OWNERS.includes(a.owner)); for (const id of a.cases) assert.equal(CASES[id].owner, a.owner);
       need.push(...a.ends, ...['pell', 'moreSays', 's_stall', 's_harl', 'noLine', 'diedReport', 'favour0', 'favour1', 'favour2', 'nightTitle', 'night1', 'night2', 'e_door', 'endTitle', ...a.ends.map(e => `e_${e}`)].map(own), a.owner === 'bureau' ? 'act1' : `act_${a.owner}`);
@@ -79,6 +79,36 @@ test('someone you were fair to is worth a turn, and someone you hurt costs one',
 test('the witness knows whether you ever signed a lie that harmed someone', () => { const l = report => lied({ files: [{ id: 'printer', report: [0, null, 0] }, { id: 'doctor', report }] }); assert.deepEqual([[0, 0, 0], [null, null, null], [1, 0, 0], [0, 1, 0], [2, 2, 2], [0, 0, 1]].map(l), [false, false, true, true, false, false]); });
 test('whoever is to be spared is spared, until the owner rings', () => { const end = (at, more) => { const t = inRoom(at, more); go(t, 'close', 'sign'); return t.standing; }; assert.deepEqual([end(10, {}), end(10, { blows: 1, order: 'refuse' }), end(10, { blows: 1, order: 'obey' }), end(9, { blows: 1 })], [-3, -6, -3, -3]); assert.equal(inRoom(10).session.hurt, 12); });
 test('the movement counts blows, whoever dealt them or not', () => { const end = (at, blows) => { const t = inRoom(at, { blows }); go(t, 'close', 'sign'); assert.equal(t.files[0].standing, t.standing); return t.standing; }; assert.deepEqual([end(4, 0), end(4, 1), end(0, 0), end(0, 1)], [-3, -5, -2, -2]); });
+
+// ---- The chair and the five endings ----
+// A story whose twelve files are already closed, told by its facts: who remembers what, what was signed, what became of the files.
+const facts = ({ fair = [], ends = ['keep', 'keep', 'keep'], fire = true, right = 1, standing = 0, ways = ['patience'], dead = [] } = {}) => { const t = newTale(1); t.at = 11; t.phase = 'dawn'; t.ends = ends; t.standing = standing; t.moves = ways.map(w => `ask:0:${w}`); t.files = CHAPTERS[0].acts.flatMap(a => a.cases).map((id, n) => ({ id, who: CASES[id].who, memory: dead.includes(CASES[id].who) ? 'dead' : fair.includes(CASES[id].who) ? 'fair' : 'hurt', heard: id === 'director' && fire ? [{ q: 0, answer: 0 }] : [], report: [n < right * 12 ? 0 : 1, null, null].slice(0, 1), hit: 0 })); move(t, 'go'); assert.equal(t.phase, 'chair'); return t; };
+const say = (t, a) => { for (const c of a) move(t, `say:${c}`); assert.equal(t.phase, 'end'); assert.deepEqual(moves(t), []); return t.end; };
+test('how it ends follows from what you did and what you say', () => {
+  const end = (a, more) => say(facts(more), a);
+  assert.deepEqual([end('111', { standing: 3 }), end('112', { standing: 3 }), end('122', { standing: 3 }), end('111', { standing: 2 })], ['kept', 'kept', 'chair', 'chair']);
+  assert.deepEqual([end('022'), end('002'), end('022', { fire: false }), end('022', { right: 0.5 }), end('022', { ends: ['burn', 'burn', 'burn'] }), end('002', { ends: ['burn', 'give', 'burn'] })], ['record', 'nobody', 'chair', 'chair', 'nobody', 'record']);
+  assert.deepEqual([end('222', { fair: ['casp'] }), end('220', { fair: ['casp'] }), end('220', { fair: ['pell'] }), end('200', { fair: ['oda'] }), end('220', { fair: ['oda'], ends: ['burn', 'burn', 'burn'] })], ['door', 'chair', 'chair', 'nobody', 'nobody']);
+  const t = facts({ ways: ['pain'], fair: ['casp'], standing: 5 }); assert.deepEqual(moves(t), ['say:1', 'say:-']); assert.equal(say(t, '-11'), 'chair'); assert.equal(t.chair.died, true);
+});
+test('signed lines count as true in whole, empty ones too', () => { const t = facts({ right: 0.6 }); assert.equal(signedTrue(t), 8 / 12); t.files.push({ report: [null, null, null] }); assert.equal(signedTrue(t), 8 / 15); });
+test('exactly three in five true lines are enough for the record', () => { const t = facts(); t.files = t.files.slice(0, 5).map((f, n) => ({ ...f, id: n ? f.id : 'director', heard: [{ q: 0, answer: 0 }], report: [n < 3 ? 0 : 2] })); assert.equal(say(t, '022'), 'record'); });
+test('who opens, who asks, what you know, and where the files are', () => {
+  assert.equal(openerOf(facts()), null); assert.deepEqual(['wyn', 'casp', 'nell', 'ilen', 'sela', 'oda', 'teya'].map((w, i, all) => openerOf(facts({ fair: all.slice(i).reverse() }))), ['wyn', 'casp', 'nell', 'ilen', 'sela', 'oda', 'teya']); assert.equal(openerOf(facts({ fair: ['pell', 'harl', 'bram', 'jory', 'anselm'] })), null);
+  assert.deepEqual([askerOf(facts()), askerOf(facts({ dead: ['wyn'] }))], ['wyn', 'stranger']);
+  const knows = (id, q, answer) => knowsFire({ files: [{ id, heard: [{ q, answer }] }] }); assert.deepEqual([knows('director', 0, 0), knows('sister', 0, 0), knows('director', 0, 1), knows('director', 1, 0), knows('courier', 0, 0)], [true, true, false, false, false]);
+  assert.deepEqual([['burn', 'burn', 'burn'], ['burn', 'give', 'burn'], ['burn', 'give', 'keep']].map(ends => filesAre({ ends })), ['burn', 'give', 'keep']);
+  assert.deepEqual(waysOf({ moves: ['go', 'ask:0:trick', 'check:0', 'order:refuse', 'order:obey', 'ask:2:pain', 'say:1'] }), ['trick', 'pain', 'pain']);
+});
+test('what your answers do to others', () => { const did = (a, more) => { const t = facts({ fair: ['casp'], ...more }); say(t, a); return Object.values(told(t)); }; assert.deepEqual([did('000'), did('021'), did('022'), did('000', { ends: ['give', 'give', 'burn'] }), did('000', { fair: [] })], [[true, 'casp', false], [false, null, true], [false, null, false], [false, 'casp', false], [true, null, false]]); });
+test('a story kept in the middle of the chair goes on there', () => { const t = playThrough(BOTS.gentle, 9), on = restore({ ...keep(t), moves: t.moves.slice(0, -1) }); assert.equal(on.phase, 'chair'); move(on, t.moves.at(-1)); assert.equal(on.end, t.end); assert.deepEqual(record(on), record(t)); });
+test('every ending is reached by someone who plays the whole game', () => {
+  const share = (player, games = 60) => { const n = Object.fromEntries(ENDINGS.map(e => [e, 0])); for (let i = 1; i <= games; i++) n[playThrough(player, i).end] += 1 / games; return n; };
+  const soft = s => s.used % 3 === 1 ? 'kindness' : 'patience', rough = s => s.used % 2 ? 'threat' : 'pressure', at = {
+    record: share(bot(soft, { say: '022' })), door: share(bot(soft, { say: '222' })), chair: share(bot(() => 'pain', { order: 'obey', checks: false, say: '---' })), kept: share(bot(rough, { order: 'obey', say: '111' })), nobody: share(bot(rough, { order: 'obey', end: 'burn', say: '000' })), namesThem: share(bot(soft, { end: 'burn', say: '000' })) };
+  if (process.env.SHOW) for (const [k, v] of Object.entries(at)) console.log('ending', k, JSON.stringify(v));
+  for (const [end, least] of [['record', 0.7], ['door', 0.9], ['chair', 0.9], ['kept', 0.15], ['nobody', 0.3]]) assert.ok(at[end][end] >= least, `${end}: ${JSON.stringify(at[end])}`); assert.equal(at.namesThem.nobody, 1); assert.equal(at.chair.record + at.chair.door, 0);
+});
 
 // The promise the game makes: patience finds the truth and may be late, brutality is quick and wrong, and no mixture beats both.
 const all = Object.fromEntries(Object.entries(BOTS).map(([name, player]) => [name, measure(player)])), late = measure(bot(s => s.used % 3 === 1 ? 'kindness' : 'patience', { more: false })), show = m => JSON.stringify(m);

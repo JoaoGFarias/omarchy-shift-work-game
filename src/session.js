@@ -83,3 +83,15 @@ export function moreTime(s) { s.turns += MORE; s.late = true; s.last = { what: '
 
 // How a prisoner looks, for the picture and for the words. Three steps each are enough to play by.
 export const step3 = v => v < 34 ? 0 : v < 67 ? 1 : 2;
+
+// ---- The chair, the other way round. You are asked three questions, in the ways you used on others. ----------------------
+// What can still be said follows from how you are asked: silence takes strength, a cover story takes a clear head, and the truth
+// takes what honesty() says it takes. Only what they want to hear can always be said.
+export const TURNS_OF_MINE = 8, ME = { nerves: 1, frail: 1 };
+// The ways you used, from the first to the last, spread evenly over the turns.
+export const myWays = used => Array.from({ length: TURNS_OF_MINE }, (_, i) => used[Math.floor((i + 0.5) * used.length / TURNS_OF_MINE)] ?? 'patience');
+export function newChair(ways) { const s = { ways, used: 0, q: 0, said: [], silent: 0, fear: 35, trust: 20, strength: 80, hurt: 0, died: false, over: false }; next(s); return s; }
+function next(s) { s.over = s.q === 3 || s.used === s.ways.length; if (s.over) return; feel(s, s.ways[s.used++], ME); s.over = s.died; }
+export const wayNow = s => s.ways[s.used - 1];
+export const canSay = s => ({ 0: honesty(s, wayNow(s)) >= 0.3, 1: true, 2: s.fear + s.hurt < 70, '-': s.strength > 33 });
+export function say_(s, what) { if (what === '-') s.silent++; else { s.said.push(Number(what)); s.q++; } next(s); }

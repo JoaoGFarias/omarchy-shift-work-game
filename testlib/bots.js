@@ -2,11 +2,12 @@
 import { CHAPTERS, actFiles, caseOf, move, moves, newTale } from '../src/story.js';
 import { canCheck, latest } from '../src/session.js';
 
-export function bot(wayFor, { order = 'refuse', checks = true, more = true, end = 'keep' } = {}) {
+export function bot(wayFor, { order = 'refuse', checks = true, more = true, end = 'keep', say = ['2', '2', '2'] } = {}) {
   return t => {
     const s = t.session, can = moves(t);
     if (['brief', 'after', 'dawn'].includes(t.phase)) return 'go';
     if (t.phase === 'night') return end;
+    if (t.phase === 'chair') { const want = `say:${say[t.chair.q]}`; return can.includes(want) ? want : 'say:1'; }
     const asks = caseOf(t).asks.map((_, q) => q), bad = q => { const h = latest(s, q); return !h || h.checked === 'clash'; };
     if (t.phase === 'report') {
       const wrong = asks.find(q => t.report[q] !== null && latest(s, q)?.checked === 'clash');

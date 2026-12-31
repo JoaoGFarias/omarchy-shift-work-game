@@ -45,6 +45,7 @@ function dressRoom(owner) {
     block(g, brass, 1.05, 1.72, -2.57, 1.02, 0.78, 0.05); const art = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.66), matt('#ffffff', 0.5, { map: drawn(256, 188, (c, a, b) => { const s = c.createLinearGradient(0, 0, 0, b); s.addColorStop(0, '#3b4754'); s.addColorStop(1, '#8a7b5c'); c.fillStyle = s; c.fillRect(0, 0, a, b); c.fillStyle = '#20241f'; c.beginPath(); c.moveTo(0, b); c.lineTo(0, 120); c.quadraticCurveTo(80, 84, 140, 126); c.quadraticCurveTo(200, 100, a, 130); c.lineTo(a, b); c.fill(); }) })); art.position.set(1.05, 1.72, -2.54); g.add(art);
     block(g, wood, 1.7, 0.4, -2.15, 0.9, 0.8, 0.45); for (const [x, h] of [[1.5, 0.26], [1.68, 0.2], [1.86, 0.3]]) { turned(g, matt(blend_(PALETTE.orange, '#3a1a08', 0.5), 0.15), x, 0.8 + h / 2, -2.12, 0.045, h, 0.03); turned(g, brass, x, 0.8 + h + 0.03, -2.12, 0.014, 0.06); }
   }
+  if (folder) folder.visible = owner !== 'carrow';      // nothing is written down there
   scene.add(g); lamp.color.set(R.lamp); bulb.color.set(R.lamp); lampShade.material.color.copy(blend_(owner === 'carrow' ? PALETTE.red : '#2f3a34', '#000000', 0.25)); renderer.shadowMap.needsUpdate = true;
 }
 const lightNow = { on: 1 };

@@ -2,7 +2,7 @@
 // keys made from the ids here: q_<case>_<question>, a_..._<answer>, c_... (what came of signing it), f_... (the paper in the file).
 // A story is its seed and its moves. Playing them again gives the same story, so that is all a saved game holds.
 // build.mjs puts this file into index.html without the word `export`.
-import { WAY_NAMES, answerOrder, ask, canCheck, check, latest, moreTime, newSession, ordered } from './session.js';
+import { WAY_NAMES, answerOrder, ask, canCheck, check, latest, moreTime, newSession, ordered, canSay, myWays, newChair, say_ } from './session.js';
 
 // Later add-ons put another chapter here, with its own cases and rooms. `needs`: a chapter whose finished story it reads.
 // An act is one owner: their cases, and what can be done with the files the night they leave.
@@ -106,8 +106,8 @@ export const disobeyed = (def, s) => !!def.spare && s.blows > 0 && s.order !== '
 // Whether anyone was harmed by something untrue that you signed.
 export const lied = t => t.files.some(f => f.report.some((a, q) => a > 0 && CASES[f.id].asks[q].hit[a] > 0));
 
-// phase: brief (the demand), room (the session), report (what to sign), after (what came of it), night (what to do with the files), dawn (the next owner), end.
-export const newTale = (seed, chapter = 'base') => ({ chapter, seed, luck: seed, moves: [], at: 0, phase: 'brief', session: null, report: [], standing: 0, files: [], ends: [], end: null });
+// phase: brief (the demand), room (the session), report (what to sign), after (what came of it), night (what to do with the files), dawn (the next owner), chair (you are asked), end.
+export const newTale = (seed, chapter = 'base') => ({ chapter, seed, luck: seed, moves: [], at: 0, phase: 'brief', session: null, report: [], standing: 0, files: [], ends: [], chair: null, end: null });
 function roll(t) {
   t.luck = (t.luck + 0x6d2b79f5) >>> 0;
   let v = Math.imul(t.luck ^ (t.luck >>> 15), t.luck | 1);
@@ -122,6 +122,7 @@ export function moves(t) {
   const s = t.session;
   if (['brief', 'after', 'dawn'].includes(t.phase)) return ['go'];
   if (t.phase === 'night') return actNow(t).ends;
+  if (t.phase === 'chair') { const can = canSay(t.chair); return ['0', '1', '2', '-'].filter(k => can[k]).map(k => `say:${k}`); }
   if (t.phase === 'end') return [];
   if (t.phase === 'report') return [...caseOf(t).asks.flatMap((_, q) => [...new Set(s.heard.filter(h => h.q === q).map(h => h.answer))].map(a => `write:${q}:${a}`).concat(`write:${q}:-`)), 'sign'];
   if (s.died) return ['close'];
@@ -137,6 +138,7 @@ export function move(t, text) {
     if (t.phase === 'brief') { t.session = newSession({ ...def, turns: turnsOf(t) }, personOf(t)); t.phase = 'room'; }
     else if (t.phase === 'after' && actNow(t).cases.at(-1) === def.id) t.phase = 'night';
     // The next owner has read what the last one thought of you, and thinks the opposite.
+    else if (t.phase === 'dawn' && t.at + 1 === casesOf(t).length) { t.phase = 'chair'; t.chair = newChair(myWays(waysOf(t))); }
     else { if (t.phase === 'dawn') t.standing = 1 - favour(t); t.at++; t.phase = 'brief'; }
   }
   if (what === 'ask') ask(s, def, personOf(t), q, b, luck);
@@ -147,7 +149,8 @@ export function move(t, text) {
   if (what === 'close') { t.report = def.asks.map((_, n) => latest(s, n)?.answer ?? null); t.phase = 'report'; }
   if (what === 'write') t.report[q] = b === '-' ? null : Number(b);
   if (what === 'sign') sign(t, def, s);
-  if (t.phase === 'night' && what !== 'go') { t.ends.push(what); t.phase = t.at + 1 < casesOf(t).length ? 'dawn' : 'end'; }
+  if (t.phase === 'night' && what !== 'go') { t.ends.push(what); t.phase = 'dawn'; }
+  if (what === 'say') { say_(t.chair, a); if (t.chair.over) { t.phase = 'end'; t.end = endingOf(t); } }
   return s?.last;
 }
 // The owner likes to hear what it wants, true or not. It likes an empty line least.
@@ -160,6 +163,29 @@ function sign(t, def, s) {
   if (disobeyed(def, s)) t.standing -= 3;
   t.files.push({ id: def.id, who: def.who, heard: s.heard, report: [...t.report], used: s.used, late: s.late, standing: t.standing, blows: s.blows, threats: s.threats, order: s.order, harl: s.harl, died: s.died, doomed, broke, hit: def.asks.reduce((sum, x, q) => sum + (s.died && x.dooms !== undefined ? 0 : x.hit[t.report[q]] ?? 0), 0), memory: s.died || doomed ? 'dead' : s.blows || s.threats > 1 ? 'hurt' : broke ? 'broken' : 'fair' });
   t.phase = 'after';
+}
+// ---- The last chapter ---------------------------------------------------------------------------------------------------------
+// Every way you ever asked in, in order. A beating the owner ordered was yours as well.
+export const waysOf = t => t.moves.flatMap(m => m.startsWith('ask:') ? [m.split(':')[2]] : m === 'order:obey' ? ['pain'] : []);
+// Who would open that door for you: the first of these who lives, and to whom you were fair.
+const OPENERS = ['wyn', 'casp', 'nell', 'ilen', 'sela', 'oda', 'teya'];
+export const openerOf = t => OPENERS.find(who => memoryOf(t, who) === 'fair') ?? null;
+export const askerOf = t => memoryOf(t, 'wyn') === 'dead' ? 'stranger' : 'wyn';
+// Whether you ever heard the truth about the fire. Nobody can tell what they never found out.
+export const knowsFire = t => t.files.some(f => ['director', 'sister'].includes(f.id) && f.heard.some(h => h.q === 0 && h.answer === 0));
+// Where the files are: kept, given away, or all burned.
+export const filesAre = t => ['keep', 'give'].find(e => t.ends.includes(e)) ?? 'burn';
+export const signedTrue = t => { const all = t.files.flatMap(f => f.report); return all.filter(a => a === 0).length / all.length; };
+// What your three answers did: the files found, a friend named, a street full of people named.
+export const told = t => { const [, files, friend] = t.chair.said; return { files: files === 0 && filesAre(t) === 'keep', friend: friend === 0 ? openerOf(t) : null, many: friend === 1 }; };
+export const ENDINGS = ['kept', 'record', 'door', 'nobody', 'chair'];
+function endingOf(t) {
+  const { said, died } = t.chair, gave = told(t), left = !gave.files && filesAre(t) !== 'burn';
+  if (died) return 'chair';
+  if (favour(t) === 2 && said.filter(a => a === 1).length > 1) return 'kept';
+  if (said[0] === 0 && knowsFire(t) && left && signedTrue(t) >= 0.6) return 'record';
+  if (openerOf(t) && !gave.friend) return 'door';
+  return left ? 'chair' : 'nobody';
 }
 // 0: they are angry with you, 1: they are watching, 2: they are pleased.
 export const favour = t => t.standing <= -3 ? 0 : t.standing < 3 ? 1 : 2;
@@ -176,7 +202,7 @@ export function restore(raw) {
 }
 // A finished story, in a form that a later chapter can read without knowing these rules: what was said and how it was got,
 // what you signed, and what became of each person.
-export const record = t => ({ v: 1, chapter: t.chapter, seed: t.seed, moves: t.moves, ends: t.ends, end: t.end, standing: t.standing, files: t.files.map(f => ({ ...f, asks: CASES[f.id].asks.map(x => x.id), heard: f.heard.map(h => ({ ...h, true: h.answer === 0 })) })) });
+export const record = t => ({ v: 1, chapter: t.chapter, seed: t.seed, moves: t.moves, ends: t.ends, end: t.end, said: t.chair.said, told: told(t), standing: t.standing, files: t.files.map(f => ({ ...f, asks: CASES[f.id].asks.map(x => x.id), heard: f.heard.map(h => ({ ...h, true: h.answer === 0 })) })) });
 // The numbers in the last account.
 export function tally({ files }) {
   const said = files.flatMap(f => f.heard), rough = said.filter(h => h.way === 'pain' || h.way === 'threat'), calm = said.filter(h => h.way !== 'pain' && h.way !== 'threat'), right = list => list.filter(h => h.answer === 0).length;

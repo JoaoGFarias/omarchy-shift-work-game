@@ -12,6 +12,7 @@ const LOOKS = {
   anselm: { skin: '#dcb8a2', hair: '#6d6a66', style: 'crop', cloth: '#4a4552', collar: '#ecebe6', wide: 0.92, brow: '#5f5b56', age: 0.9 },
   jory: { skin: '#d3a88c', hair: '#6b4a2c', style: 'short', cloth: '#6b3f3a', collar: '#d8c9a8', wide: 1.02, brow: '#5a3d25', age: 0.6 },
   wyn: { skin: '#9a6a4c', hair: '#241a16', style: 'bun', cloth: '#3e4a5e', collar: '#e2ddd0', wide: 0.93, brow: '#241a16', age: 0 },
+  stranger: { skin: '#cfa58b', hair: '#3a3430', style: 'short', cloth: '#2f3238', collar: '#dedbd2', wide: 1, brow: '#322c28', age: 0.4 },
 };
 const gauss = (x, y, a, b, w, h = w) => Math.exp(-(((x - a) / w) ** 2) - ((y - b) / h) ** 2);
 function headShape(scale, cut) {
