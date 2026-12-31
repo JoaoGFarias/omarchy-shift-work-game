@@ -1000,9 +1000,12 @@ const honesty = (s, way, caught = false) => clip(0.44 + s.trust * 0.005 - s.fear
 // What a way of asking does to them. Trust grows slowly in someone who has been hurt here.
 function feel(s, way, person) {
   const w = WAYS[way];
+  // Stryker disable next-line EqualityOperator: no way changes fear by nothing, so > and >= agree
   s.fear = clip(s.fear + w.fear * (w.fear > 0 ? person.nerves : 1), 0, 100);
+  // Stryker disable next-line EqualityOperator: no way changes trust by nothing, so > and >= agree
   s.trust = clip(s.trust + (w.trust > 0 ? w.trust * (1 - s.hurt / 100) : w.trust), 0, 100);
   s.hurt = clip(s.hurt + w.hurt, 0, 100);
+  // Stryker disable next-line EqualityOperator: no change to strength is nothing, however frail the person
   s.strength = clip(s.strength + w.strength * (w.strength < 0 ? person.frail : 1), 0, 100);
   if (s.strength === 0) s.died = true;
 }
@@ -1039,7 +1042,7 @@ const canCheck = (s, q) => latest(s, q)?.checked === null;
 
 // The owner rings and tells you to use force. Obey, refuse, or say you did when you did not. Whoever is out of favour, or is
 // caught in the lie, finds that the guard is sent in to do it instead.
-const ordered = (s, def) => def.order !== undefined && s.order === null && s.used >= def.order && !s.died;
+const ordered = (s, def) => s.order === null && s.used >= def.order && !s.died;
 function answerOrder(s, person, answer, standing, roll) {
   const caught = answer === 'stall' && roll() < 0.4;
   s.order = answer; let change = 0;
@@ -1122,11 +1125,11 @@ function moves(t) {
 function move(t, text) {
   if (!moves(t).includes(text)) throw Error(`not possible now: ${text}`);
   t.moves.push(text);
-  const [what, a, b] = text.split(':'), q = Number(a), def = t.phase === 'night' ? null : caseOf(t), s = t.session, luck = () => roll(t);
+  const [what, a, b] = text.split(':'), q = Number(a), def = caseOf(t), s = t.session, luck = () => roll(t);
   if (what === 'go') {
     if (t.phase === 'brief') { t.session = newSession(def, personOf(t)); t.phase = 'room'; }
-    else if (++t.at < chapterOf(t).cases.length) t.phase = 'brief';
-    else { t.at--; t.phase = 'night'; }
+    else if (t.at + 1 < chapterOf(t).cases.length) { t.at++; t.phase = 'brief'; }
+    else t.phase = 'night';
   }
   if (what === 'ask') ask(s, def, personOf(t), q, b, luck);
   if (what === 'check') check(s, def, q, earlier(t));
@@ -1141,7 +1144,7 @@ function move(t, text) {
 }
 // The owner likes to hear what it wants, true or not. It likes an empty line least.
 function sign(t, def, s) {
-  const broke = s.heard.some(h => h.sealed && h.answer === t.report[h.q]), doomed = !s.died && def.asks.some((x, q) => x.dooms !== undefined && x.dooms === t.report[q]);
+  const broke = s.heard.some(h => h.sealed && h.answer === t.report[h.q]), doomed = !s.died && def.asks.some((x, q) => x.dooms === t.report[q]);
   for (const answer of t.report) t.standing += answer === 1 ? 1 : answer === null ? -1 : 0;
   if (s.died) t.standing--;
   t.files.push({ id: def.id, who: def.who, heard: s.heard, report: [...t.report], used: s.used, late: s.late, blows: s.blows, threats: s.threats, order: s.order, harl: s.harl, died: s.died, doomed, broke, hit: def.asks.reduce((sum, x, q) => sum + (s.died && x.dooms !== undefined ? 0 : x.hit[t.report[q]] ?? 0), 0), memory: s.died || doomed ? 'dead' : s.blows || s.threats > 1 ? 'hurt' : broke ? 'broken' : 'fair' });

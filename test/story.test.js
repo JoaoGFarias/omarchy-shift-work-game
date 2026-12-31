@@ -20,8 +20,17 @@ test('every person, question, answer, paper and consequence has its words', () =
   for (const id of Object.keys(PEOPLE)) need.push(`p_${id}`, `j_${id}`, `n_${id}0`, `n_${id}1`, ...WAY_NAMES.map(w => `r_${id}_${w}`), ...['fair', 'hurt', 'broken', 'dead'].map(m => `m_${id}_${m}`));
   assert.deepEqual(need.filter(k => !WORDS.en[k]), []);
 });
+test('the papers say what they said when a game was saved', () => {
+  assert.deepEqual(Object.values(CASES).flatMap(c => c.asks.map(a => [a.id, a.proof?.fits ?? '', a.proof?.against ?? ''].join(' '))), ['from  2', 'to 0 ', 'wrote 0 ', 'press  2', 'carts  2', 'fire  1,2', 'gate  2', 'store  1', 'treated 0 2', 'where 0 2', 'sent  ']);
+  assert.deepEqual(OWNERS, ['bureau', 'water', 'carrow']);
+});
+test('a seed gives the same chances as when a game was saved', () => {
+  const first = seed => { const t = newTale(seed); go(t, 'go', 'ask:0:trick'); const { what, answer = '' } = t.session.last; return `${what}${answer} ${t.luck}`; };
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8].map(first), ['said2 1199730144', 'said0 1199730145', 'said2 1199730146', 'said0 1199730147', 'silent 1199730148', 'said2 1199730149', 'seen 1199730150', 'said0 1199730151']);
+  const t = newTale(3); go(t, 'go'); const heard = []; for (let n = 0; n < 8; n++) { const last = move(t, `ask:${n % 2}:patience`); heard.push(`${last.what}${last.answer ?? ''}`); } assert.deepEqual(heard, ['said0', 'silent', 'said0', 'said0', 'said0', 'said0', 'said0', 'said0']);
+});
 test('a case goes from the demand to the room, the report and what came of it', () => {
-  const t = newTale(1); assert.deepEqual(moves(t), ['go']); move(t, 'go'); assert.equal(t.phase, 'room'); assert.equal(moves(t).length, 2 * 7 + 1); said(t, 0, 1); assert.ok(moves(t).includes('check:0') && !moves(t).includes('check:1'));
+  const t = newTale(1); assert.deepEqual(moves(t), ['go']); assert.deepEqual([t.files, t.report], [[], []]); move(t, 'go'); assert.equal(t.phase, 'room'); assert.equal(moves(t).length, 2 * 7 + 1); said(t, 0, 1); assert.ok(moves(t).includes('check:0') && !moves(t).includes('check:1'));
   move(t, 'close'); assert.equal(t.phase, 'report'); assert.deepEqual(t.report, [1, null]); assert.deepEqual(moves(t), ['write:0:1', 'write:0:-', 'write:1:-', 'sign']);
   go(t, 'write:0:-'); assert.deepEqual(t.report, [null, null]); go(t, 'write:0:1', 'sign'); assert.equal(t.phase, 'after'); assert.equal(t.standing, 0); move(t, 'go'); assert.equal(caseOf(t).id, 'printer'); assert.equal(t.phase, 'brief');
 });
@@ -31,13 +40,13 @@ test('while the telephone rings nothing else can be done', () => { const t = inR
 test('after a death there is only the report', () => { const t = inRoom(0, { died: true }); assert.deepEqual(moves(t), ['close']); go(t, 'close', 'sign'); assert.equal(t.files[0].memory, 'dead'); assert.equal(t.standing, -3); });
 test('an answer can be checked, and the check looks up what earlier people said', () => {
   const t = newTale(9); t.files.push({ id: 'courier', heard: [{ q: 0, answer: 1 }, { q: 0, answer: 0 }, { q: 1, answer: 2 }] }); t.at = 2; move(t, 'go'); said(t, 1, 0); assert.equal(move(t, 'check:1').what, 'echoFits', 'the last thing said counts');
-  assert.equal(earlier(t)({ id: 'printer', q: 2 }), null); assert.equal(earlier({ files: [{ id: 'printer', heard: [] }] })({ id: 'printer', q: 2 }), null);
+  assert.equal(earlier(t)({ id: 'printer', q: 2 }), null); assert.equal(earlier({ files: [{ id: 'courier', heard: [] }, { id: 'printer', heard: [{ q: 2, answer: 1 }] }] })({ id: 'printer', q: 2 }).answer, 1); assert.equal(earlier({ files: [{ id: 'printer', heard: [] }] })({ id: 'printer', q: 2 }), null);
 });
 test('what a person remembers is the worst thing you did', () => {
   const after = (at, set, ...extra) => { const t = inRoom(at); set(t); go(t, 'close', ...extra, 'sign'); return t.files[0]; };
   assert.equal(after(0, t => said(t, 0, 0)).memory, 'fair'); assert.equal(after(0, t => { t.session.threats = 1; }).memory, 'fair'); assert.equal(after(0, t => { t.session.threats = 2; }).memory, 'hurt'); assert.equal(after(0, t => { t.session.blows = 1; said(t, 0, 0, 'bargain'); }).memory, 'hurt');
   assert.equal(after(0, t => said(t, 0, 0, 'bargain')).memory, 'broken'); assert.equal(after(0, t => said(t, 0, 0, 'bargain'), 'write:0:-').memory, 'fair', 'a promise is kept by not signing');
-  const doomed = after(2, t => said(t, 0, 1)); assert.deepEqual([doomed.memory, doomed.doomed, doomed.died, doomed.hit], ['dead', true, false, 1]); assert.equal(after(2, t => said(t, 0, 0)).memory, 'fair'); const gone = after(2, t => { said(t, 0, 1); t.session.died = true; }); assert.deepEqual([gone.doomed, gone.hit], [false, 0], 'nobody is shot who is dead already');
+  const doomed = after(2, t => said(t, 0, 1)); assert.deepEqual([doomed.memory, doomed.doomed, doomed.died, doomed.hit], ['dead', true, false, 1]); assert.equal(after(2, t => said(t, 0, 0)).memory, 'fair'); const gone = after(2, t => { said(t, 0, 1); t.session.died = true; }); assert.deepEqual([gone.doomed, gone.hit], [false, 0], 'nobody is shot who is dead already'); assert.equal(after(2, t => { said(t, 1, 1); t.session.died = true; }).hit, 4, 'but what they said still harms others');
 });
 test('the owner likes to hear what it wants, and counts empty lines', () => { const t = inRoom(1); said(t, 0, 1); said(t, 1, 0); go(t, 'close', 'sign'); assert.equal(t.standing, 0); assert.equal(t.files[0].hit, 1); assert.deepEqual([-3, -2, 2, 3].map(standing => favour({ standing })), [0, 1, 1, 2]); });
 test('the same seed and moves make the same story; another seed makes another', () => { const a = playThrough(BOTS.gentle, 7), b = restore(JSON.parse(JSON.stringify(keep(a)))); assert.deepEqual(b, a); assert.notDeepEqual(playThrough(BOTS.gentle, 8).files, a.files); });
@@ -46,7 +55,7 @@ test('the act ends with the choice about the files, and a record that later chap
   const t = playThrough(BOTS.bargains, 4), r = record(t); assert.equal(t.phase, 'end'); assert.deepEqual(moves(t), []); assert.deepEqual([r.v, r.chapter, r.end, r.next, r.files.length], [1, 'base', 'keep', 'water', 4]); assert.deepEqual(r.files[0].asks, ['from', 'to']);
   for (const f of r.files) for (const h of f.heard) assert.equal(h.true, h.answer === 0); assert.deepEqual(JSON.parse(JSON.stringify(r)), r); assert.equal(playThrough(bot(() => 'patience', { end: 'burn' }), 4).end, 'burn');
 });
-test('the account at the end counts truly', () => { const f = (memory, hit, ...heard) => ({ memory, hit, heard: heard.map(([way, answer]) => ({ way, answer })) }); assert.deepEqual(tally({ files: [f('dead', 2, ['pain', 1], ['threat', 0]), f('fair', 3, ['patience', 0], ['trick', 2], ['kindness', 0])] }), { hit: 5, dead: 1, rough: 2, roughTrue: 1, calm: 3, calmTrue: 2 }); });
+test('the account at the end counts truly', () => { const f = (memory, hit, ...heard) => ({ memory, hit, heard: heard.map(([way, answer]) => ({ way, answer })) }); assert.deepEqual(tally({ files: [f('dead', 2, ['pain', 1], ['threat', 0]), f('fair', 3, ['patience', 0], ['trick', 2], ['kindness', 0]), f('hurt', 0)] }), { hit: 5, dead: 1, rough: 2, roughTrue: 1, calm: 3, calmTrue: 2 }); });
 test('any possible moves, however foolish, lead to an end', () => { for (let seed = 1; seed <= 300; seed++) { let n = seed; const t = playThrough(s => { const can = moves(s); n = n * 48271 % 2147483647; return can[n % can.length]; }, seed); assert.equal(t.files.length, 4); assert.deepEqual(restore(keep(t)), t); } });
 
 // The promise the game makes: patience finds the truth and may be late, brutality is quick and wrong, and no mixture beats both.

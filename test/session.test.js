@@ -31,6 +31,11 @@ test('a way of asking changes fear, trust, hurt and strength, within limits', ()
   feel(s, 'patience', plain); assert.ok(Math.abs(s.trust - (29 + 9 * 0.7)) < 1e-9, 'trust comes back more slowly');
   const low = start({ fear: 2, trust: 99 }); feel(low, 'kindness', plain); assert.deepEqual([low.fear, low.trust], [0, 100]);
 });
+test('what each way does, to the number', () => {
+  const after = way => { const s = start({ hurt: 30 }); feel(s, way, plain); return [s.fear, s.trust, s.strength, s.hurt]; };
+  assert.deepEqual(WAY_NAMES.map(after), [[43, 56.3, 82, 30], [38, 59.1, 85, 27], [47, 52.1, 80, 30], [55, 48, 79, 30], [59, 45, 75, 30], [70, 36, 73, 34], [78, 20, 59, 60]]);
+  assert.ok(Math.abs(honesty(start(), 'trick') - honesty(start(), 'pressure') - 0.08) < 1e-9);
+});
 test('a nervous person frightens faster, and a frail one weakens faster', () => {
   const s = start(); feel(s, 'pain', { nerves: 1.5, frail: 2 }); assert.deepEqual([s.fear, s.strength], [92, 38]);
   const calm = start(); feel(calm, 'patience', { nerves: 1.5, frail: 2 }); assert.deepEqual([calm.fear, calm.strength], [43, 82], 'neither matters when nobody is hurt');
@@ -47,15 +52,19 @@ test('an answer is the truth, the cover story, or, from someone hurt or terrifie
   assert.equal(ask(start(), def, plain, 0, 'bargain', luck(0)).what, 'said');
 });
 test('sometimes nothing is said', () => { const s = start(); assert.deepEqual(ask(s, def, plain, 0, 'patience', luck(0, 0.999)), { q: 0, way: 'patience', what: 'silent' }); assert.equal(latest(s, 0), null); });
+test('a roll right on the line is silence, or not the truth', () => {
+  const felt = start(); feel(felt, 'patience', plain);
+  assert.equal(ask(start(), def, plain, 0, 'patience', luck(0, openness(felt, 'patience'))).what, 'silent'); assert.equal(ask(start(), def, plain, 0, 'patience', luck(0, 0, honesty(felt, 'patience'))).answer, 2);
+});
 test('a promise is remembered with the answer', () => { const s = start(); ask(s, def, plain, 0, 'bargain', luck(0)); assert.equal(latest(s, 0).sealed, true); });
 test('a trick that is seen through costs trust, and works less well after', () => {
   const s = start(); assert.equal(ask(s, def, plain, 0, 'trick', luck(0.29)).what, 'seen'); assert.equal(s.trust, 30); assert.equal(s.fear, 50);
-  assert.equal(ask(s, def, plain, 0, 'trick', luck(0.54, 0)).what, 'seen'); assert.equal(s.trust, 10); assert.equal(ask(start(), def, plain, 0, 'trick', luck(0.3, 0, 0)).what, 'said'); assert.equal(ask(start(), def, plain, 0, 'patience', luck(0)).what, 'said', 'only tricks are seen through');
+  assert.equal(ask(s, def, plain, 0, 'trick', luck(0.54, 0)).what, 'seen'); assert.equal(s.trust, 10); assert.equal(ask(start(), def, plain, 0, 'trick', luck(0.3, 0, 0)).what, 'said'); assert.equal(ask(start({ seenThrough: 1 }), def, plain, 0, 'trick', luck(0.6, 0)).what, 'said', 'each time seen through adds only a quarter'); assert.equal(ask(start(), def, plain, 0, 'patience', luck(0)).what, 'said', 'only tricks are seen through');
 });
 test('an answer can be held against the file, once, for a turn', () => {
   const s = start(); assert.equal(canCheck(s, 0), false); const say = (q, answer) => s.heard.push({ q, answer, way: 'patience', checked: null });
   say(0, 2); assert.equal(canCheck(s, 0), true); assert.deepEqual(check(s, def, 0, none), { q: 0, what: 'clash' }); assert.equal(canCheck(s, 0), false); assert.deepEqual([s.turns, s.used], [def.turns - 1, 1]); assert.deepEqual(s.caught, [0]);
-  say(0, 2); check(s, def, 0, none); assert.deepEqual(s.caught, [0]); say(0, 1); assert.equal(check(s, def, 0, none).what, 'nothing', 'the file is silent about the lie that hurts most'); say(1, 0); assert.equal(check(s, def, 1, none).what, 'fits');
+  say(0, 2); check(s, def, 0, none); assert.deepEqual(s.caught, [0]); say(0, 1); assert.equal(check(s, def, 0, none).what, 'nothing', 'the file is silent about the lie that hurts most'); say(1, 0); assert.equal(check(s, def, 1, none).what, 'fits'); assert.deepEqual(s.caught, [0], 'only a clash catches anyone');
 });
 test('where paper is silent, an earlier prisoner is compared, true or not', () => {
   const s = start(), gate = CASES.watchman, tell = answer => ({ id, q }) => { assert.deepEqual([id, q], ['courier', 0]); return { answer }; }; const say = answer => s.heard.push({ q: 1, answer, way: 'patience', checked: null });

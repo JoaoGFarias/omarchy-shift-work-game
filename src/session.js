@@ -26,9 +26,12 @@ export const honesty = (s, way, caught = false) => clip(0.44 + s.trust * 0.005 -
 // What a way of asking does to them. Trust grows slowly in someone who has been hurt here.
 export function feel(s, way, person) {
   const w = WAYS[way];
+  // Stryker disable next-line EqualityOperator: no way changes fear by nothing, so > and >= agree
   s.fear = clip(s.fear + w.fear * (w.fear > 0 ? person.nerves : 1), 0, 100);
+  // Stryker disable next-line EqualityOperator: no way changes trust by nothing, so > and >= agree
   s.trust = clip(s.trust + (w.trust > 0 ? w.trust * (1 - s.hurt / 100) : w.trust), 0, 100);
   s.hurt = clip(s.hurt + w.hurt, 0, 100);
+  // Stryker disable next-line EqualityOperator: no change to strength is nothing, however frail the person
   s.strength = clip(s.strength + w.strength * (w.strength < 0 ? person.frail : 1), 0, 100);
   if (s.strength === 0) s.died = true;
 }
@@ -65,7 +68,7 @@ export const canCheck = (s, q) => latest(s, q)?.checked === null;
 
 // The owner rings and tells you to use force. Obey, refuse, or say you did when you did not. Whoever is out of favour, or is
 // caught in the lie, finds that the guard is sent in to do it instead.
-export const ordered = (s, def) => def.order !== undefined && s.order === null && s.used >= def.order && !s.died;
+export const ordered = (s, def) => s.order === null && s.used >= def.order && !s.died;
 export function answerOrder(s, person, answer, standing, roll) {
   const caught = answer === 'stall' && roll() < 0.4;
   s.order = answer; let change = 0;

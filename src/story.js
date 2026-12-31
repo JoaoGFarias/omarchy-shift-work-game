@@ -67,11 +67,11 @@ export function moves(t) {
 export function move(t, text) {
   if (!moves(t).includes(text)) throw Error(`not possible now: ${text}`);
   t.moves.push(text);
-  const [what, a, b] = text.split(':'), q = Number(a), def = t.phase === 'night' ? null : caseOf(t), s = t.session, luck = () => roll(t);
+  const [what, a, b] = text.split(':'), q = Number(a), def = caseOf(t), s = t.session, luck = () => roll(t);
   if (what === 'go') {
     if (t.phase === 'brief') { t.session = newSession(def, personOf(t)); t.phase = 'room'; }
-    else if (++t.at < chapterOf(t).cases.length) t.phase = 'brief';
-    else { t.at--; t.phase = 'night'; }
+    else if (t.at + 1 < chapterOf(t).cases.length) { t.at++; t.phase = 'brief'; }
+    else t.phase = 'night';
   }
   if (what === 'ask') ask(s, def, personOf(t), q, b, luck);
   if (what === 'check') check(s, def, q, earlier(t));
@@ -86,7 +86,7 @@ export function move(t, text) {
 }
 // The owner likes to hear what it wants, true or not. It likes an empty line least.
 function sign(t, def, s) {
-  const broke = s.heard.some(h => h.sealed && h.answer === t.report[h.q]), doomed = !s.died && def.asks.some((x, q) => x.dooms !== undefined && x.dooms === t.report[q]);
+  const broke = s.heard.some(h => h.sealed && h.answer === t.report[h.q]), doomed = !s.died && def.asks.some((x, q) => x.dooms === t.report[q]);
   for (const answer of t.report) t.standing += answer === 1 ? 1 : answer === null ? -1 : 0;
   if (s.died) t.standing--;
   t.files.push({ id: def.id, who: def.who, heard: s.heard, report: [...t.report], used: s.used, late: s.late, blows: s.blows, threats: s.threats, order: s.order, harl: s.harl, died: s.died, doomed, broke, hit: def.asks.reduce((sum, x, q) => sum + (s.died && x.dooms !== undefined ? 0 : x.hit[t.report[q]] ?? 0), 0), memory: s.died || doomed ? 'dead' : s.blows || s.threats > 1 ? 'hurt' : broke ? 'broken' : 'fair' });
