@@ -6,6 +6,8 @@ A dark story game for adults, for Omarchy's Game Vibes. One building, three owne
 
 **Content warning.** Beatings, blood, injury, fear and death are shown, and people are harmed by lies. There is no sexual violence. The country, the organisations and the people are invented, and everyone is an adult. It is not a guide to anything: the choices are abstract, and hurting people here mostly gets you lies. The pictures can be toned down, before the start or in the options.
 
+The [story](docs/STORY.md) and the [walkthrough](docs/WALKTHROUGH.md) give everything away. [TECHNICAL.md](docs/TECHNICAL.md) says how it is built.
+
 ## Install
 
 ```bash
