@@ -51,20 +51,21 @@ function buildDesk() {
   fill($('check'), 'check'); fill($('end-it'), 'close'); $('check').onclick = () => doCheck(); $('end-it').onclick = () => doEnd();
 }
 function aimWay(i) { if (i !== wayAt) sure = null; wayAt = i; paintWays(); }
-function paintWays() { [...$('ways').children].forEach((b, i) => b.classList.toggle('on', i === wayAt)); put_('hint', sure?.text ?? say(`h_${WAY_NAMES[wayAt]}`)); $('hint').classList.toggle('sure', !!sure); }
+function paintWays() { [...$('ways').children].forEach((b, i) => b.classList.toggle('on', i === wayAt)); put_('hint', sure?.text ?? own(`h_${WAY_NAMES[wayAt]}`)); $('hint').classList.toggle('sure', !!sure); }
 const signsOf = s => ['fear', 'trust', 'strength'].map(k => say('sign_', { what: say(k), how: say(k + step3(s[k])) }));
 const echoOf = q => { const { echo } = caseOf(tale).asks[q], h = echo && earlier(tale)(echo); return h ? { h, who: CASES[echo.id].who, text: say(`a_${echo.id}_${CASES[echo.id].asks[echo.q].id}${h.answer}`) } : null; };
 // Some words change with the owner: `pell` is the Director in act one, `pell_water` the chair of the tribunal in act two.
-const own = (key, gaps) => { const { owner } = actNow(tale); return say(owner === 'bureau' ? key : `${key}_${owner}`, gaps); };
+const own = (key, gaps) => { const { owner } = actNow(tale); return say(WORDS[LANG][`${key}_${owner}`] ? `${key}_${owner}` : key, gaps); };
 const actName = () => say(tale.at < 4 ? 'act1' : `act_${actNow(tale).owner}`);
 const roomNow = () => state === 'title' && tale.phase === 'brief' && !tale.at ? 'bureau' : ['dawn', 'end'].includes(tale.phase) ? OWNERS[actOf(tale) + 1] ?? 'carrow' : actNow(tale).owner;
 const mark = h => [say('wayMark', { way: say(`w_${h.way}`) }), h.sealed && say('sealedMark')].filter(Boolean).join(' · ');
 function paint() {
   const def = caseOf(tale), s = tale.session, inRoom = tale.phase === 'room' && s; paintCard(); $('desk').classList.toggle('carded', !$('card').hidden);
   if (!inRoom) return;
+  if ($('file').dataset.of !== def.owner) { $('file').dataset.of = def.owner; put_('file-name', own('file')); put_('papers-name', own('papers')); $('check').replaceChildren(...own('check').split(/(\{C\})/).filter(Boolean).map(p => p === '{C}' ? el('span', 'C', 'key') : p)); }
   put_('who', say('age', { who: WHO(def.who), n: PEOPLE[def.who].age, job: say(`j_${def.who}`) })); put_('turns', say('turns', { n: s.turns })); $('turns').className = s.turns < 3 ? 'few' : ''; put_('signs', signsOf(s).join(' · ')); put_('did', said_[0]); put_('says', said_[1]);
   if ($('asks').children.length !== def.asks.length || $('asks').dataset.id !== def.id) { $('asks').dataset.id = def.id; $('asks').replaceChildren(...def.asks.map((_, q) => press('', () => { choose(q); }))); }
-  [...$('asks').children].forEach((b, q) => { const h = latest(s, q), marks = el('span', h ? mark(h) : '', 'marks'); if (h?.checked) marks.append(' · ', el(h.checked === 'clash' ? 'b' : 'span', say(`m_${h.checked}`))); b.replaceChildren(say(`q_${names(q)}`), el('span', h ? say(`a_${names(q)}${h.answer}`) : say('noAnswer'), h ? 'said' : 'said dim'), marks); b.setAttribute('aria-pressed', q === asking); });
+  [...$('asks').children].forEach((b, q) => { const h = latest(s, q), marks = el('span', h ? mark(h) : '', 'marks'); if (h?.checked) marks.append(' · ', el(h.checked === 'clash' ? 'b' : 'span', own(`m_${h.checked}`))); b.replaceChildren(say(`q_${names(q)}`), el('span', h ? say(`a_${names(q)}${h.answer}`) : say('noAnswer'), h ? 'said' : 'said dim'), marks); b.setAttribute('aria-pressed', q === asking); });
   const other = echoOf(asking); $('papers').replaceChildren(el('p', say(`f_${names(asking)}`)), ...other ? [el('p', say('echoLine', { other: WHO(other.who), text: other.text, way: say(`w_${other.h.way}`) }))] : []); $('check').disabled = !moves(tale).includes(`check:${asking}`); paintWays();
 }
 function choose(q) { asking = q; sure = null; paint(); $('asks').children[q].scrollIntoView({ block: 'nearest' }); urge(flow([say(`q_${names(q)}`), ...[...$('asks').children[q].children, ...$('papers').children].map(e => e.textContent)])); }
@@ -77,10 +78,10 @@ function cardNow() {
   if (tale.phase === 'room' && !busyFor) {
     if (s.died) return { id: 'died', name: who, text: [say('died', quiet), say('diedSays', quiet)], picks: [{ text: say('report'), act: () => go('close') }] };
     if (ordered(s, def)) return { id: 'order', over: own('pell'), name: say('phone'), text: [say(`k_${def.id}`)], picks: ['obey', 'refuse', 'stall'].map(k => ({ text: say(k), act: () => go(`order:${k}`) })) };
-    if (s.turns === 0) return { id: 'time', name: say('phone'), text: [said_[1], say('outOfTime')], picks: moves(tale).map(m => ({ text: m === 'more' ? say('more') : say('report'), act: () => go(m) })) };
+    if (s.turns === 0) return { id: 'time', name: say('phone'), text: [said_[1], own('outOfTime')], picks: moves(tale).map(m => ({ text: m === 'more' ? say('more') : say('report'), act: () => go(m) })) };
   }
-  if (tale.phase === 'report') return { id: 'report', over: who, name: say('report'), text: [say('reportSays')], picks: [...def.asks.flatMap((_, q) => [{ head: say(`q_${names(q)}`) }, ...moves(tale).filter(m => m.startsWith(`write:${q}:`)).map(m => { const a = m.split(':')[2], h = a === '-' ? null : s.heard.findLast(x => x.q === q && x.answer === +a); return { line: true, on: tale.report[q] === (h ? h.answer : null), text: h ? say('withNote', { text: say(`a_${names(q)}${a}`), note: [mark(h), h.checked && say(`m_${h.checked}`)].filter(Boolean).join(' · ') }) : say('unknown'), act: () => go(m) }; })]), { head: '' }, { text: sure?.id === 'sign' ? sure.text : say('sign'), act: () => { if (again('sign', say('sign'))) go('sign'); } }] };
-  if (tale.phase === 'after') { const f = tale.files.at(-1); return { id: `after${n}`, over: who, name: say('cameOf'), text: [...f.died ? [own('diedReport')] : [], ...f.report.map((a, q) => a === null || (f.died && def.asks[q].dooms !== undefined) ? null : say(`c_${names(q)}${a}`)).filter(Boolean), ...f.report.includes(null) ? [own('noLine')] : [], ...f.broke ? [say('broke', quiet)] : [], ...def.owner === 'water' && f.blows ? [say('benches_water')] : [], own(`favour${favour(tale)}`)], picks: [{ text: say('next'), act: () => go('go') }] }; }
+  if (tale.phase === 'report') return { id: 'report', over: who, name: own('report'), text: [own('reportSays')], picks: [...def.asks.flatMap((_, q) => [{ head: say(`q_${names(q)}`) }, ...moves(tale).filter(m => m.startsWith(`write:${q}:`)).map(m => { const a = m.split(':')[2], h = a === '-' ? null : s.heard.findLast(x => x.q === q && x.answer === +a); return { line: true, on: tale.report[q] === (h ? h.answer : null), text: h ? say('withNote', { text: say(`a_${names(q)}${a}`), note: [mark(h), h.checked && own(`m_${h.checked}`)].filter(Boolean).join(' · ') }) : say('unknown'), act: () => go(m) }; })]), { head: '' }, { text: sure?.id === 'sign' ? sure.text : own('sign'), act: () => { if (again('sign', own('sign'))) go('sign'); } }] };
+  if (tale.phase === 'after') { const f = tale.files.at(-1); return { id: `after${n}`, over: who, name: say('cameOf'), text: [...f.died ? [own('diedReport')] : [], ...f.report.map((a, q) => a === null || (f.died && def.asks[q].dooms !== undefined) ? null : say(`c_${names(q)}${a}`)).filter(Boolean), ...f.report.includes(null) ? [own('noLine')] : [], ...f.broke ? [say('broke', quiet)] : [], ...def.owner === 'water' && f.blows ? [say('benches_water')] : [], ...disobeyed(def, f) ? [say('spared_carrow')] : [], own(`favour${favour(tale)}`)], picks: [{ text: own('next'), act: () => go('go') }] }; }
   if (tale.phase === 'night') return { id: `night${n}`, name: own('nightTitle'), text: [own('night1'), own('night2')], picks: moves(tale).toSorted((a, b) => (a === 'burn') - (b === 'burn')).map(k => ({ text: say(k), act: () => go(k) })) };
   if (tale.phase === 'dawn') return { id: `dawn${n}`, over: actName(), name: own('endTitle'), text: actText(), picks: [{ text: say('next'), act: () => go('go') }] };
   if (tale.phase === 'end') return { id: 'end', over: actName(), name: own('endTitle'), text: [...actText(), say('later')], picks: [{ text: say('toTitle'), act: () => { reset(); show('title'); } }] };
@@ -91,7 +92,7 @@ const actText = () => [own(`e_${tale.ends.at(-1)}`), own('e_door'), ...accountTe
 function accountText(files) {
   const t = tally({ files });
   return [{ head: say('people') }, ...files.map(f => say(`m_${f.who}_${f.memory}`)), { head: say('account') }, say('accountSays'), { list: [say('t_rough', { n: t.rough, right: t.roughTrue }), say('t_calm', { n: t.calm, right: t.calmTrue }), say('t_hit', { n: t.hit }), say('t_dead', { n: t.dead })] },
-    ...files.flatMap(f => [{ head: WHO(f.who) }, ...f.heard.map(h => { const { asks } = CASES[f.id], k = `${f.id}_${asks[h.q].id}`; return { said: say('withNote', { text: say(`a_${k}${h.answer}`), note: [mark(h), say(h.answer === 0 ? 'wasTrue' : 'wasFalse'), f.report[h.q] === h.answer && say('signed')].filter(Boolean).join(' · ') }), false: h.answer !== 0 }; })])];
+    ...files.flatMap(f => [{ head: WHO(f.who) }, ...f.heard.map(h => { const { asks } = CASES[f.id], k = `${f.id}_${asks[h.q].id}`; return { said: say('withNote', { text: say(`a_${k}${h.answer}`), note: [mark(h), say(h.answer === 0 ? 'wasTrue' : 'wasFalse'), f.report[h.q] === h.answer && say(CASES[f.id].owner === 'carrow' ? 'signed_carrow' : 'signed')].filter(Boolean).join(' · ') }), false: h.answer !== 0 }; })])];
 }
 // Input for a card: with one button Space goes on; with more it chooses nothing until the player has moved to one.
 let shownCard = null, untold = false;
@@ -113,7 +114,7 @@ function go(text) {
     if (last.what === 'said') man.talk = 2.4; if (last.way === 'pressure' || last.way === 'threat') man.flinch = 0.9; if (last.way === 'kindness') noise(0.12, 0.05, 900); if (last.way === 'patience') noise(0.05, 0.03, 3000); if (last.way === 'pressure') knock(0.25); if (last.way === 'threat') setTimeout(() => knock(0.45), 380);
     urge(flow([did, ...reply.split('\n'), say('turns', { n: s.turns }), ...signsOf(s)]));
   }
-  if (what === 'check') { act.way = 'trick'; act.t = 0; busyFor = 0.7; const other = echoOf(last.q); said_ = [say(last.what, { other: other ? WHO(other.who) : '' }), said_[1]]; noise(0.2, 0.05, 2600); urge(said_[0]); }
+  if (what === 'check') { act.way = 'trick'; act.t = 0; busyFor = 0.7; const other = echoOf(last.q); said_ = [own(last.what, { other: other ? WHO(other.who) : '' }), said_[1]]; noise(0.2, 0.05, 2600); urge(said_[0]); }
   if (what === 'order') { const did = s.order === 'obey' ? 'obey' : last.what === 'died' ? 'harl' : last.what; said_ = [did === 'harl' || did === 'stall' ? own(`s_${did}`, { who }) : say(`s_${did}`, { who }), last.what === 'died' ? say('died', { who }) : '']; busyFor = 1.5; act.t = 0; act.struck = 0; act.way = s.order === 'obey' || s.harl ? 'pain' : null; act.other = s.harl; urge(flow(said_)); }
   if (what === 'more') { said_ = [own('moreSays'), '']; urge(said_[0]); }
   if (what === 'sign') { noise(0.25, 0.06, 3500); }

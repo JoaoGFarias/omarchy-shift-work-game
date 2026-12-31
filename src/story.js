@@ -9,9 +9,10 @@ import { WAY_NAMES, answerOrder, ask, canCheck, check, latest, moreTime, newSess
 export const CHAPTERS = [{ id: 'base', acts: [
   { owner: 'bureau', cases: ['courier', 'printer', 'watchman', 'doctor'], ends: ['burn', 'keep'] },
   { owner: 'water', cases: ['director', 'guard', 'quartermaster', 'witness'], ends: ['give', 'burn', 'keep'] },
+  { owner: 'carrow', cases: ['sister', 'accountant', 'brother', 'apprentice'], ends: ['burn', 'keep'] },
 ] }];
 export const OWNERS = ['bureau', 'water', 'carrow'];
-// nerves: how fast fear rises. frail: how much more each blow takes. keen: how likely they see through a trick.
+// hurt: what somebody did before you. nerves: how fast fear rises. frail: how much more each blow takes. keen: how likely they see through a trick.
 export const PEOPLE = {
   ilen: { age: 31, fear: 45, trust: 15, strength: 80, nerves: 1.3, frail: 1, keen: 0.15 },
   oda: { age: 52, fear: 20, trust: 5, strength: 70, nerves: 0.7, frail: 1.7, keen: 0.6 },
@@ -21,11 +22,16 @@ export const PEOPLE = {
   harl: { age: 40, fear: 35, trust: 5, strength: 95, nerves: 0.9, frail: 0.8, keen: 0.3 },
   bram: { age: 37, fear: 50, trust: 25, strength: 80, nerves: 1.2, frail: 1.1, keen: 0.25 },
   teya: { age: 47, fear: 25, trust: 0, strength: 72, nerves: 0.9, frail: 1.2, keen: 0.45 },
+  nell: { age: 34, fear: 30, trust: 10, strength: 82, nerves: 1, frail: 1, keen: 0.45 },
+  anselm: { age: 51, fear: 55, trust: 15, strength: 62, nerves: 1.4, frail: 1.4, keen: 0.35 },
+  jory: { age: 45, fear: 35, trust: 20, strength: 60, hurt: 12, nerves: 0.8, frail: 1.2, keen: 0.3 },
+  wyn: { age: 22, fear: 40, trust: 35, strength: 88, nerves: 1.1, frail: 1, keen: 0.85 },
 };
 // asks: answer 0 is the truth, 1 what the owner wants, 2 the cover story. proof: a paper that fits or contradicts answers.
 // echo: an earlier question whose answers mean the same. hit: how many people are harmed if that answer is signed.
 // dooms: the answer that costs the prisoner's own life. order: after how many turns the owner rings. back: who from an earlier act
 // comes back here; being fair to them once is worth a turn now, and having hurt them costs one.
+// spare: the owner wants nobody to touch this one, until the owner rings.
 export const CASES = {
   courier: { id: 'courier', who: 'ilen', owner: 'bureau', turns: 8, asks: [
     { id: 'from', proof: { against: [2] }, hit: [0, 1, 11] },
@@ -66,6 +72,26 @@ export const CASES = {
     { id: 'told', proof: { against: [1] }, hit: [0, 1, 0], dooms: 1 },
     { id: 'wants', proof: { fits: [0] }, hit: [0, 0, 0] },
   ] },
+  sister: { id: 'sister', who: 'nell', owner: 'carrow', turns: 9, back: 'ilen', asks: [
+    { id: 'fire', echo: { id: 'director', q: 0 }, hit: [0, 0, 0] },
+    { id: 'has', proof: { fits: [0], against: [1] }, hit: [1, 0, 0] },
+    { id: 'heard', proof: { fits: [0], against: [2] }, hit: [0, 2, 0] },
+  ] },
+  accountant: { id: 'accountant', who: 'anselm', owner: 'carrow', turns: 9, order: 4, back: 'oda', asks: [
+    { id: 'grain', echo: { id: 'director', q: 1 }, hit: [0, 0, 0] },
+    { id: 'copy', proof: { against: [2] }, hit: [0, 1, 0] },
+    { id: 'paid', proof: { fits: [0] }, hit: [0, 1, 0] },
+  ] },
+  brother: { id: 'brother', who: 'jory', owner: 'carrow', turns: 9, order: 4, spare: true, back: 'casp', asks: [
+    { id: 'who', proof: { fits: [0], against: [2] }, hit: [0, 4, 0] },
+    { id: 'money', proof: { against: [1] }, hit: [3, 0, 0] },
+    { id: 'next', proof: { fits: [0], against: [2] }, hit: [0, 1, 0], dooms: 1 },
+  ] },
+  apprentice: { id: 'apprentice', who: 'wyn', owner: 'carrow', turns: 9, order: 4, back: 'sela', asks: [
+    { id: 'warned', proof: { fits: [0], against: [2] }, hit: [1, 0, 0], dooms: 0 },
+    { id: 'learned', proof: { fits: [0], against: [1] }, hit: [0, 3, 0] },
+    { id: 'helped', proof: { against: [2] }, hit: [1, 5, 0] },
+  ] },
 };
 const chapterOf = t => CHAPTERS.find(c => c.id === t.chapter);
 const casesOf = t => chapterOf(t).acts.flatMap(a => a.cases);
@@ -75,6 +101,8 @@ export const actFiles = (t, act = actOf(t)) => t.files.filter(f => chapterOf(t).
 // What someone you met before thinks of you: fair, hurt, broken or dead. And how many turns a case has because of that.
 export const memoryOf = (t, who) => t.files.find(f => f.who === who)?.memory;
 export const turnsOf = t => caseOf(t).turns + ({ fair: 1, hurt: -1 }[memoryOf(t, caseOf(t).back)] ?? 0);
+// You hurt someone the owner had told you to spare, and not because the owner rang.
+export const disobeyed = (def, s) => !!def.spare && s.blows > 0 && s.order !== 'obey';
 // Whether anyone was harmed by something untrue that you signed.
 export const lied = t => t.files.some(f => f.report.some((a, q) => a > 0 && CASES[f.id].asks[q].hit[a] > 0));
 
@@ -129,6 +157,7 @@ function sign(t, def, s) {
   if (s.died) t.standing--;
   // The movement wants to be unlike the Bureau, and people sit on the benches and see.
   if (def.owner === 'water' && s.blows) t.standing -= 2;
+  if (disobeyed(def, s)) t.standing -= 3;
   t.files.push({ id: def.id, who: def.who, heard: s.heard, report: [...t.report], used: s.used, late: s.late, standing: t.standing, blows: s.blows, threats: s.threats, order: s.order, harl: s.harl, died: s.died, doomed, broke, hit: def.asks.reduce((sum, x, q) => sum + (s.died && x.dooms !== undefined ? 0 : x.hit[t.report[q]] ?? 0), 0), memory: s.died || doomed ? 'dead' : s.blows || s.threats > 1 ? 'hurt' : broke ? 'broken' : 'fair' });
   t.phase = 'after';
 }

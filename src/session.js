@@ -17,7 +17,7 @@ export const WAYS = {
 export const WAY_NAMES = Object.keys(WAYS), MORE = 4;       // how many turns the owner adds, once, when asked for more time
 const clip = (v, low, high) => Math.min(high, Math.max(low, v));
 
-export const newSession = (def, person) => ({ id: def.id, turns: def.turns, used: 0, late: false, fear: person.fear, trust: person.trust, strength: person.strength, hurt: 0, heard: [], caught: [], seenThrough: 0, blows: 0, threats: 0, order: null, harl: false, died: false, last: null });
+export const newSession = (def, person) => ({ id: def.id, turns: def.turns, used: 0, late: false, fear: person.fear, trust: person.trust, strength: person.strength, hurt: person.hurt ?? 0, heard: [], caught: [], seenThrough: 0, blows: 0, threats: 0, order: null, harl: false, died: false, last: null });
 
 // How likely an answer is, and how likely it is to be the truth, for a prisoner in this state.
 export const openness = (s, way) => clip(WAYS[way].speak + s.trust * WAYS[way].open + s.fear * WAYS[way].scare, 0.05, 0.97);

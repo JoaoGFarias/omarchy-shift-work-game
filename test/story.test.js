@@ -6,7 +6,7 @@ import { CASES, CHAPTERS, OWNERS, PEOPLE, actFiles, actNow, actOf, caseOf, earli
 import { WAY_NAMES } from '../src/session.js';
 import { BOTS, bot, measure, playThrough } from '../testlib/bots.js';
 
-const WORDS = new Function(`${['words', 'words-water'].map(f => fs.readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8')).join('\n')}\nreturn WORDS`)();
+const WORDS = new Function(`${['words', 'words-water', 'words-carrow'].map(f => fs.readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8')).join('\n')}\nreturn WORDS`)();
 const CASE_COUNT = CHAPTERS[0].acts.flatMap(a => a.cases).length;
 const go = (t, ...list) => { for (const m of list) move(t, m); return t; }, inRoom = (at = 0, more = {}) => { const t = newTale(3); t.at = at; move(t, 'go'); Object.assign(t.session, more); return t; };
 const said = (t, q, answer, way = 'patience') => t.session.heard.push({ q, answer, way, hurt: false, sealed: way === 'bargain', checked: null });
@@ -27,7 +27,7 @@ test('every person, question, answer, paper and consequence has its words', () =
   assert.deepEqual(need.filter(k => !WORDS.en[k]), []);
 });
 test('the papers say what they said when a game was saved', () => {
-  assert.deepEqual(Object.values(CASES).flatMap(c => c.asks.map(a => [a.id, a.proof?.fits ?? '', a.proof?.against ?? ''].join(' '))), ['from  2', 'to 0 ', 'wrote 0 ', 'press  2', 'carts  2', 'fire  1,2', 'gate  2', 'store  1', 'treated 0 2', 'where 0 2', 'sent  ', 'fire 0 2', 'grain  2', 'lines 0 ', 'many 0 2', 'word 0 1', 'tin  2', 'bread  1,2', 'knew  2', 'flour  ', 'saw 0 1', 'told  1', 'wants 0 ']);
+  assert.deepEqual(Object.values(CASES).flatMap(c => c.asks.map(a => [a.id, a.proof?.fits ?? '', a.proof?.against ?? ''].join(' '))), ['from  2', 'to 0 ', 'wrote 0 ', 'press  2', 'carts  2', 'fire  1,2', 'gate  2', 'store  1', 'treated 0 2', 'where 0 2', 'sent  ', 'fire 0 2', 'grain  2', 'lines 0 ', 'many 0 2', 'word 0 1', 'tin  2', 'bread  1,2', 'knew  2', 'flour  ', 'saw 0 1', 'told  1', 'wants 0 ', 'fire  ', 'has 0 1', 'heard 0 2', 'grain  ', 'copy  2', 'paid 0 ', 'who 0 2', 'money  1', 'next 0 2', 'warned 0 2', 'learned 0 1', 'helped  2']);
   assert.deepEqual(OWNERS, ['bureau', 'water', 'carrow']);
 });
 test('a seed gives the same chances as when a game was saved', () => {
@@ -77,16 +77,18 @@ test('someone you were fair to is worth a turn, and someone you hurt costs one',
   assert.deepEqual(['fair', 'hurt', 'broken', 'dead'].map(at), [['fair', 10, 10], ['hurt', 8, 8], ['broken', 9, 9], ['dead', 9, 9]]); const t = newTale(1); assert.deepEqual([memoryOf(t, 'ilen'), turnsOf(t)], [undefined, 8]);
 });
 test('the witness knows whether you ever signed a lie that harmed someone', () => { const l = report => lied({ files: [{ id: 'printer', report: [0, null, 0] }, { id: 'doctor', report }] }); assert.deepEqual([[0, 0, 0], [null, null, null], [1, 0, 0], [0, 1, 0], [2, 2, 2], [0, 0, 1]].map(l), [false, false, true, true, false, false]); });
+test('whoever is to be spared is spared, until the owner rings', () => { const end = (at, more) => { const t = inRoom(at, more); go(t, 'close', 'sign'); return t.standing; }; assert.deepEqual([end(10, {}), end(10, { blows: 1, order: 'refuse' }), end(10, { blows: 1, order: 'obey' }), end(9, { blows: 1 })], [-3, -6, -3, -3]); assert.equal(inRoom(10).session.hurt, 12); });
 test('the movement counts blows, whoever dealt them or not', () => { const end = (at, blows) => { const t = inRoom(at, { blows }); go(t, 'close', 'sign'); assert.equal(t.files[0].standing, t.standing); return t.standing; }; assert.deepEqual([end(4, 0), end(4, 1), end(0, 0), end(0, 1)], [-3, -5, -2, -2]); });
 
 // The promise the game makes: patience finds the truth and may be late, brutality is quick and wrong, and no mixture beats both.
 const all = Object.fromEntries(Object.entries(BOTS).map(([name, player]) => [name, measure(player)])), late = measure(bot(s => s.used % 3 === 1 ? 'kindness' : 'patience', { more: false })), show = m => JSON.stringify(m);
 if (process.env.SHOW) for (const [name, acts] of Object.entries(all)) for (const [n, m] of acts.entries()) console.log(name.padEnd(15), n + 1, Object.entries(m).map(([k, v]) => `${k} ${v.toFixed(2)}`).join('  '));
+// With the Carrows the truth harms people too, so there the number of the harmed tells less.
 for (const [act, { owner }] of CHAPTERS[0].acts.entries()) {
   const m = name => all[name][act], gentle = m('gentle'), brutal = m('brutal'), name = text => `${owner}: ${text}`;
   test(name('gentle, patient play finds the truth far more often, is late more often, and costs favour'), () => { assert.ok(gentle.right > 0.8, show(gentle)); assert.ok(gentle.saidTrue > 0.7, show(gentle)); assert.ok(gentle.late > 0.1 && gentle.late < 0.6, show(gentle)); assert.equal(gentle.dead, 0); assert.ok(gentle.standing < 0, show(gentle)); });
-  test(name('brutal play has its answers at once, nearly all false, and people die of it'), () => { assert.ok(brutal.saidTrue < 0.1, show(brutal)); assert.ok(brutal.perTurn > 1.8 * gentle.perTurn, show([gentle, brutal])); assert.ok(brutal.turns < gentle.turns / 1.8); assert.equal(brutal.late, 0); assert.ok(brutal.dead > 0.1, show(brutal)); assert.ok(brutal.hit > 5 * gentle.hit); assert.ok(owner === 'water' || brutal.standing > gentle.standing, 'and the owner prefers it, unless it has to look better than the last one'); });
+  test(name('brutal play has its answers at once, nearly all false, and people die of it'), () => { assert.ok(brutal.saidTrue < 0.1, show(brutal)); assert.ok(brutal.perTurn > 1.8 * gentle.perTurn, show([gentle, brutal])); assert.ok(brutal.turns < gentle.turns / 1.8); assert.equal(brutal.late, 0); assert.ok(brutal.dead > 0.1, show(brutal)); assert.ok(brutal.hit > (owner === 'carrow' ? 2 : 5) * gentle.hit, show([gentle, brutal])); assert.ok(owner === 'water' || brutal.standing > gentle.standing, 'and the owner prefers it, unless it has to look better than the last one'); });
   test(name('holding the answers against the file does not make brutality work'), () => assert.ok(m('brutalChecks').right < 0.15, show(m('brutalChecks'))));
-  for (const mix of ['softThenPain', 'painThenSoft', 'turnAbout', 'softThenThreat', 'hard']) test(name(`${mix}: a mixture is worse than patience for the truth and slower than brutality`), () => { const x = m(mix); assert.ok(x.right < gentle.right / 1.6, show(x)); assert.ok(x.turns > brutal.turns, show(x)); assert.ok(x.hit > 3 * gentle.hit, show(x)); });
+  for (const mix of ['softThenPain', 'painThenSoft', 'turnAbout', 'softThenThreat', 'hard']) test(name(`${mix}: a mixture is worse than patience for the truth and slower than brutality`), () => { const x = m(mix); assert.ok(x.right < gentle.right / 1.6, show(x)); assert.ok(x.turns > brutal.turns, show(x)); assert.ok(owner === 'carrow' || x.hit > 3 * gentle.hit, show(x)); });
   test(name('without more time, patient play leaves lines empty'), () => { assert.ok(late[act].right < gentle.right - 0.03 && late[act].late === 0, show(late[act])); });
 }

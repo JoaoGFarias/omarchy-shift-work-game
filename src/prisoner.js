@@ -8,6 +8,10 @@ const LOOKS = {
   harl: { skin: '#c48f72', hair: '#4a3022', style: 'crop', cloth: '#4b5148', collar: '#5f665a', wide: 1.16, brow: '#3b271c', age: 0.7 },
   bram: { skin: '#b57f5c', hair: '#2b1c12', style: 'short', cloth: '#75684f', collar: '#c9bfa6', wide: 1.08, brow: '#2b1c12', age: 0.3 },
   teya: { skin: '#e0b99f', hair: '#7a5236', style: 'bun', cloth: '#5a6b74', collar: '#cfd4d2', wide: 0.98, brow: '#6a4a33', age: 0.9 },
+  nell: { skin: '#c08a68', hair: '#1f1713', style: 'long', cloth: '#4d5a3f', collar: '#a59a7c', wide: 1.02, brow: '#1f1713', age: 0.3 },
+  anselm: { skin: '#dcb8a2', hair: '#6d6a66', style: 'crop', cloth: '#4a4552', collar: '#ecebe6', wide: 0.92, brow: '#5f5b56', age: 0.9 },
+  jory: { skin: '#d3a88c', hair: '#6b4a2c', style: 'short', cloth: '#6b3f3a', collar: '#d8c9a8', wide: 1.02, brow: '#5a3d25', age: 0.6 },
+  wyn: { skin: '#9a6a4c', hair: '#241a16', style: 'bun', cloth: '#3e4a5e', collar: '#e2ddd0', wide: 0.93, brow: '#241a16', age: 0 },
 };
 const gauss = (x, y, a, b, w, h = w) => Math.exp(-(((x - a) / w) ** 2) - ((y - b) / h) ** 2);
 function headShape(scale, cut) {
