@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const src = new URL('../src/', import.meta.url), read = name => fs.readFileSync(new URL(name, src), 'utf8');
-const WORDS = new Function(`${read('words.js')}\nconst OWN = Object.fromEntries(Object.entries(WORDS).map(([l, w]) => [l, Object.keys(w)]));\n${read('shared/words.js')}\nreturn { WORDS, SHARED_WORDS, OWN };`)();
+const files_ = start => fs.readdirSync(src).filter(f => f.startsWith(start)).sort((a, b) => a.length - b.length).map(read).join('\n');
+const WORDS = new Function(`${files_('words')}\nconst OWN = Object.fromEntries(Object.entries(WORDS).map(([l, w]) => [l, Object.keys(w)]));\n${read('shared/words.js')}\nreturn { WORDS, SHARED_WORDS, OWN };`)();
 const forms = entry => typeof entry === 'string' ? [entry] : Object.values(entry);
 const gaps = entry => [...new Set(forms(entry).flatMap(text => text.match(/\{[^}]+\}/g) ?? []))].sort().join(' ');
 

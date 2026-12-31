@@ -17,7 +17,7 @@ async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); for (let i
   // The whole act, with every card on the way, the same for each language.
   T.show('playing'); T.reset(7);
   const ways = ['patience', 'bargain', 'threat', 'pain', 'kindness', 'trick', 'pressure']; let n = 0;
-  for (let step = 0; step < 200; step++) {
+  for (let step = 0; step < 700; step++) {
     T.tick(400); await wait(5); if (T.busy) { T.tick(400); } const s = T.tale.session, room = !T.card;
     if (room) { for (const id of ['bar', 'file', 'talk']) { const box = document.getElementById(id), r = box.getBoundingClientRect(); if (r.bottom > innerHeight + 1 || r.top < -1) errs.push(`${id} is outside`); seen(`room ${step} ${id}`, box); } } else seen(`card ${step}`, $('card'));
     if (T.tale.phase === 'end') break; const can = T.moves(), asks = can.filter(m => m.startsWith('ask')), checks = can.filter(m => m.startsWith('check')); T.go(asks.length ? checks[0] ?? `ask:${n++ % (asks.length / 7)}:${ways[n % 7]}` : can.includes('sign') ? 'sign' : can[0]);

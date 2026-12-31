@@ -1,11 +1,11 @@
 // Players for the tests: each looks at the story and answers with one move. They sign the last answer that no paper contradicts.
-import { caseOf, move, moves, newTale } from '../src/story.js';
+import { CHAPTERS, actFiles, caseOf, move, moves, newTale } from '../src/story.js';
 import { canCheck, latest } from '../src/session.js';
 
 export function bot(wayFor, { order = 'refuse', checks = true, more = true, end = 'keep' } = {}) {
   return t => {
     const s = t.session, can = moves(t);
-    if (t.phase === 'brief' || t.phase === 'after') return 'go';
+    if (['brief', 'after', 'dawn'].includes(t.phase)) return 'go';
     if (t.phase === 'night') return end;
     const asks = caseOf(t).asks.map((_, q) => q), bad = q => { const h = latest(s, q); return !h || h.checked === 'clash'; };
     if (t.phase === 'report') {
@@ -32,13 +32,18 @@ export const BOTS = {
   bargains: bot(s => s.used < 2 ? 'kindness' : 'bargain'),
   tricks: bot(s => s.seenThrough ? 'patience' : 'trick', { order: 'stall' }),
 };
-export function playThrough(player, seed) { const t = newTale(seed); for (let n = 0; t.phase !== 'end'; n++) { if (n > 400) throw Error(`stuck in ${t.phase}`); move(t, player(t)); } return t; }
+export function playThrough(player, seed) { const t = newTale(seed); for (let n = 0; t.phase !== 'end'; n++) { if (n > 1200) throw Error(`stuck in ${t.phase}`); move(t, player(t)); } return t; }
+// Whole games, measured act by act: a list with one entry for each owner.
 export function measure(player, games = 400) {
+  const all = Array.from({ length: games }, (_, i) => playThrough(player, i + 1));
+  return CHAPTERS[0].acts.map((_, act) => sumUp(all.map(t => actFiles(t, act))));
+}
+function sumUp(all) {
   const sum = { asked: 0, signed: 0, right: 0, used: 0, first: 0, late: 0, dead: 0, said: 0, saidTrue: 0, hit: 0, standing: 0 };
-  for (let seed = 1; seed <= games; seed++) {
-    const t = playThrough(player, seed); sum.standing += t.standing;
-    for (const f of t.files) { sum.asked += f.report.length; sum.signed += f.report.filter(a => a !== null).length; sum.right += f.report.filter(a => a === 0).length; sum.used += f.used; sum.late += f.late; sum.dead += f.died; sum.said += f.heard.length; sum.saidTrue += f.heard.filter(h => h.answer === 0).length; sum.hit += f.hit; }
+  for (const files of all) {
+    sum.standing += files.at(-1).standing;
+    for (const f of files) { sum.asked += f.report.length; sum.signed += f.report.filter(a => a !== null).length; sum.right += f.report.filter(a => a === 0).length; sum.used += f.used; sum.late += f.late; sum.dead += f.died; sum.said += f.heard.length; sum.saidTrue += f.heard.filter(h => h.answer === 0).length; sum.hit += f.hit; }
   }
-  const cases = games * 4;
+  const games = all.length, cases = games * 4;
   return { right: sum.right / sum.asked, wrong: (sum.signed - sum.right) / sum.asked, saidTrue: sum.saidTrue / sum.said, turns: sum.used / cases, late: sum.late / cases, dead: sum.dead / cases, hit: sum.hit / games, standing: sum.standing / games, perTurn: sum.said / sum.used };
 }
