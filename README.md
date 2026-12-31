@@ -13,6 +13,8 @@ Six languages: English, Portuguese, Spanish, French, German and Simplified Chine
 
 What has been checked for accessibility, and what a person still has to check, is in [ACCESSIBILITY-AUDIT.md](ACCESSIBILITY-AUDIT.md).
 
+Every key and every gamepad button can be changed, in the options (`O`) under Controls: two keys and one button for each action. If something else already had the key, the two swap. Button names follow the gamepad: PlayStation, Xbox, Nintendo, or numbers for any other. `Esc` always pauses.
+
 ## Working on it
 Node 24 or newer, nothing to install. Edit `src/`, then `npm run build`; `index.html` is the result.
 
