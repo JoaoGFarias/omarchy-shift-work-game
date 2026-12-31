@@ -202,20 +202,20 @@ export const CASES = {
   },
 };
 
-const chapterOf = t => CHAPTERS.find(c => c.id === t.chapter);
-const casesOf = t => chapterOf(t).acts.flatMap(a => a.cases);
-export const caseOf = t => CASES[casesOf(t)[t.at]];
-export const personOf = t => PEOPLE[caseOf(t).who];
-export const actOf = t => chapterOf(t).acts.findIndex(a => a.cases.includes(caseOf(t).id));
-export const actNow = t => chapterOf(t).acts[actOf(t)];
-export const actFiles = (t, act = actOf(t)) => t.files.filter(f => chapterOf(t).acts[act].cases.includes(f.id));
+const chapterOf = tale => CHAPTERS.find(c => c.id === tale.chapter);
+const casesOf = tale => chapterOf(tale).acts.flatMap(a => a.cases);
+export const caseOf = tale => CASES[casesOf(tale)[tale.at]];
+export const personOf = tale => PEOPLE[caseOf(tale).who];
+export const actOf = tale => chapterOf(tale).acts.findIndex(a => a.cases.includes(caseOf(tale).id));
+export const actNow = tale => chapterOf(tale).acts[actOf(tale)];
+export const actFiles = (tale, act = actOf(tale)) => tale.files.filter(file => chapterOf(tale).acts[act].cases.includes(file.id));
 // What someone you met before thinks of you: fair, hurt, broken or dead. And how many turns a case has because of that.
-export const memoryOf = (t, who) => t.files.find(f => f.who === who)?.memory;
-export const turnsOf = t => caseOf(t).turns + ({ fair: 1, hurt: -1 }[memoryOf(t, caseOf(t).back)] ?? 0);
+export const memoryOf = (tale, who) => tale.files.find(file => file.who === who)?.memory;
+export const turnsOf = tale => caseOf(tale).turns + ({ fair: 1, hurt: -1 }[memoryOf(tale, caseOf(tale).back)] ?? 0);
 // You hurt someone the owner had told you to spare, and not because the owner rang.
-export const disobeyed = (def, s) => !!def.spare && s.blows > 0 && s.order !== 'obey';
+export const disobeyed = (def, session) => !!def.spare && session.blows > 0 && session.order !== 'obey';
 // Whether anyone was harmed by something untrue that you signed.
-export const lied = t => t.files.some(f => f.report.some((a, q) => a > 0 && CASES[f.id].asks[q].hit[a] > 0));
+export const lied = tale => tale.files.some(file => file.report.some((a, question) => a > 0 && CASES[file.id].asks[question].hit[a] > 0));
 
 // phase: brief (the demand), room (the session), report (what to sign), after (what came of it), night (what to do with the files), dawn (the next owner), chair (you are asked), end.
 export const newTale = (seed, chapter = 'base') => ({
@@ -234,167 +234,173 @@ export const newTale = (seed, chapter = 'base') => ({
   end: null,
 });
 
-function roll(t) {
-  t.luck = (t.luck + 0x6d2b79f5) >>> 0;
-  let v = Math.imul(t.luck ^ (t.luck >>> 15), t.luck | 1);
+function roll(tale) {
+  tale.luck = (tale.luck + 0x6d2b79f5) >>> 0;
+  let v = Math.imul(tale.luck ^ (tale.luck >>> 15), tale.luck | 1);
   v ^= v + Math.imul(v ^ (v >>> 7), v | 61);
   return ((v ^ (v >>> 14)) >>> 0) / 4294967296;
 }
 
 // What an earlier prisoner said about something, as it stands in the file.
 export const earlier =
-  t =>
+  tale =>
   ({ id, q }) => {
-    const f = t.files.find(file => file.id === id);
-    return f ? (f.heard.findLast(h => h.q === q) ?? null) : null;
+    const found = tale.files.find(file => file.id === id);
+    return found ? (found.heard.findLast(entry => entry.q === q) ?? null) : null;
   };
 
 // Every move that is possible now. A move is a short text, so that a story can be saved as a list of them.
-export function moves(t) {
-  const s = t.session;
-  if (['brief', 'after', 'dawn'].includes(t.phase)) return ['go'];
-  if (t.phase === 'night') return actNow(t).ends;
-  if (t.phase === 'chair') {
-    const can = canSay(t.chair);
+export function moves(tale) {
+  const session = tale.session;
+  if (['brief', 'after', 'dawn'].includes(tale.phase)) return ['go'];
+  if (tale.phase === 'night') return actNow(tale).ends;
+  if (tale.phase === 'chair') {
+    const can = canSay(tale.chair);
     return ['0', '1', '2', '-'].filter(k => can[k]).map(k => `say:${k}`);
   }
-  if (t.phase === 'end') return [];
-  if (t.phase === 'report')
+  if (tale.phase === 'end') return [];
+  if (tale.phase === 'report')
     return [
-      ...caseOf(t).asks.flatMap((_, q) =>
-        [...new Set(s.heard.filter(h => h.q === q).map(h => h.answer))].map(a => `write:${q}:${a}`).concat(`write:${q}:-`),
+      ...caseOf(tale).asks.flatMap((_, question) =>
+        [...new Set(session.heard.filter(h => h.q === question).map(h => h.answer))]
+          .map(a => `write:${question}:${a}`)
+          .concat(`write:${question}:-`),
       ),
       'sign',
     ];
-  if (s.died) return ['close'];
-  if (ordered(s, caseOf(t))) return ['order:obey', 'order:refuse', 'order:stall'];
-  if (s.turns === 0) return s.late ? ['close'] : ['more', 'close'];
+  if (session.died) return ['close'];
+  if (ordered(session, caseOf(tale))) return ['order:obey', 'order:refuse', 'order:stall'];
+  if (session.turns === 0) return session.late ? ['close'] : ['more', 'close'];
   return [
-    ...caseOf(t).asks.flatMap((_, q) => [...WAY_NAMES.map(way => `ask:${q}:${way}`), ...(canCheck(s, q) ? [`check:${q}`] : [])]),
+    ...caseOf(tale).asks.flatMap((_, question) => [
+      ...WAY_NAMES.map(way => `ask:${question}:${way}`),
+      ...(canCheck(session, question) ? [`check:${question}`] : []),
+    ]),
     'close',
   ];
 }
 
-export function move(t, text) {
-  if (!moves(t).includes(text)) throw Error(`not possible now: ${text}`);
-  t.moves.push(text);
+export function move(tale, text) {
+  if (!moves(tale).includes(text)) throw Error(`not possible now: ${text}`);
+  tale.moves.push(text);
   const [what, a, b] = text.split(':');
-  const q = Number(a);
-  const def = caseOf(t);
-  const s = t.session;
-  const luck = () => roll(t);
+  const question = Number(a);
+  const def = caseOf(tale);
+  const session = tale.session;
+  const luck = () => roll(tale);
   if (what === 'go') {
-    if (t.phase === 'brief') {
-      t.session = newSession({ ...def, turns: turnsOf(t) }, personOf(t));
-      t.phase = 'room';
-    } else if (t.phase === 'after' && actNow(t).cases.at(-1) === def.id) t.phase = 'night';
+    if (tale.phase === 'brief') {
+      tale.session = newSession({ ...def, turns: turnsOf(tale) }, personOf(tale));
+      tale.phase = 'room';
+    } else if (tale.phase === 'after' && actNow(tale).cases.at(-1) === def.id) tale.phase = 'night';
     // The next owner has read what the last one thought of you, and thinks the opposite.
-    else if (t.at + 1 === casesOf(t).length) {
-      t.phase = 'chair';
-      t.chair = newChair(myWays(waysOf(t)));
+    else if (tale.at + 1 === casesOf(tale).length) {
+      tale.phase = 'chair';
+      tale.chair = newChair(myWays(waysOf(tale)));
     } else {
-      if (t.phase === 'dawn') t.standing = 1 - favour(t);
-      t.at++;
-      t.phase = 'brief';
+      if (tale.phase === 'dawn') tale.standing = 1 - favour(tale);
+      tale.at++;
+      tale.phase = 'brief';
     }
   }
-  if (what === 'ask') ask(s, def, personOf(t), q, b, luck);
-  if (what === 'check') check(s, def, q, earlier(t));
-  if (what === 'order') t.standing += answerOrder(s, personOf(t), a, t.standing, luck);
+  if (what === 'ask') ask(session, def, personOf(tale), question, b, luck);
+  if (what === 'check') check(session, def, question, earlier(tale));
+  if (what === 'order') tale.standing += answerOrder(session, personOf(tale), a, tale.standing, luck);
   if (what === 'more') {
-    moreTime(s);
-    t.standing--;
+    moreTime(session);
+    tale.standing--;
   }
   // Until you change it, the report holds the last thing said, whatever it is worth.
   if (what === 'close') {
-    t.report = def.asks.map((_, n) => latest(s, n)?.answer ?? null);
-    t.phase = 'report';
+    tale.report = def.asks.map((_, n) => latest(session, n)?.answer ?? null);
+    tale.phase = 'report';
   }
-  if (what === 'write') t.report[q] = b === '-' ? null : Number(b);
-  if (what === 'sign') sign(t, def, s);
-  if (t.phase === 'night' && what !== 'go') {
-    t.ends.push(what);
-    t.phase = 'dawn';
+  if (what === 'write') tale.report[question] = b === '-' ? null : Number(b);
+  if (what === 'sign') sign(tale, def, session);
+  if (tale.phase === 'night' && what !== 'go') {
+    tale.ends.push(what);
+    tale.phase = 'dawn';
   }
   if (what === 'say') {
-    say_(t.chair, a);
-    if (t.chair.over) {
-      t.phase = 'end';
-      t.end = endingOf(t);
+    say_(tale.chair, a);
+    if (tale.chair.over) {
+      tale.phase = 'end';
+      tale.end = endingOf(tale);
     }
   }
-  return s?.last;
+  return session?.last;
 }
 
 // The owner likes to hear what it wants, true or not. It likes an empty line least.
-function sign(t, def, s) {
-  const broke = s.heard.some(h => h.sealed && h.answer === t.report[h.q]);
-  const doomed = !s.died && def.asks.some((x, q) => x.dooms === t.report[q]);
-  for (const answer of t.report) t.standing += answer === 1 ? 1 : answer === null ? -1 : 0;
-  if (s.died) t.standing--;
+function sign(tale, def, session) {
+  const broke = session.heard.some(entry => entry.sealed && entry.answer === tale.report[entry.q]);
+  const doomed = !session.died && def.asks.some((x, question) => x.dooms === tale.report[question]);
+  for (const answer of tale.report) tale.standing += answer === 1 ? 1 : answer === null ? -1 : 0;
+  if (session.died) tale.standing--;
   // The movement wants to be unlike the Bureau, and people sit on the benches and see.
-  if (def.owner === 'water' && s.blows) t.standing -= 2;
-  if (disobeyed(def, s)) t.standing -= 3;
-  t.files.push({
+  if (def.owner === 'water' && session.blows) tale.standing -= 2;
+  if (disobeyed(def, session)) tale.standing -= 3;
+  tale.files.push({
     id: def.id,
     who: def.who,
-    heard: s.heard,
-    report: [...t.report],
-    used: s.used,
-    late: s.late,
-    standing: t.standing,
-    blows: s.blows,
-    threats: s.threats,
-    order: s.order,
-    harl: s.harl,
-    died: s.died,
+    heard: session.heard,
+    report: [...tale.report],
+    used: session.used,
+    late: session.late,
+    standing: tale.standing,
+    blows: session.blows,
+    threats: session.threats,
+    order: session.order,
+    harl: session.harl,
+    died: session.died,
     doomed,
     broke,
-    hit: def.asks.reduce((sum, x, q) => sum + (s.died && x.dooms !== undefined ? 0 : (x.hit[t.report[q]] ?? 0)), 0),
-    memory: s.died || doomed ? 'dead' : s.blows || s.threats > 1 ? 'hurt' : broke ? 'broken' : 'fair',
+    hit: def.asks.reduce((sum, x, question) => sum + (session.died && x.dooms !== undefined ? 0 : (x.hit[tale.report[question]] ?? 0)), 0),
+    memory: session.died || doomed ? 'dead' : session.blows || session.threats > 1 ? 'hurt' : broke ? 'broken' : 'fair',
   });
-  t.phase = 'after';
+  tale.phase = 'after';
 }
 
 // ---- The last chapter ---------------------------------------------------------------------------------------------------------
 // Every way you ever asked in, in order. A beating the owner ordered was yours as well.
-export const waysOf = t => t.moves.flatMap(m => (m.startsWith('ask:') ? [m.split(':')[2]] : m === 'order:obey' ? ['pain'] : []));
+export const waysOf = tale => tale.moves.flatMap(m => (m.startsWith('ask:') ? [m.split(':')[2]] : m === 'order:obey' ? ['pain'] : []));
 // Who would open that door for you: the first of these who lives, and to whom you were fair.
 const OPENERS = ['wyn', 'casp', 'nell', 'ilen', 'sela', 'oda', 'teya'];
-export const openerOf = t => OPENERS.find(who => memoryOf(t, who) === 'fair') ?? null;
-export const askerOf = t => (memoryOf(t, 'wyn') === 'dead' ? 'stranger' : 'wyn');
+export const openerOf = tale => OPENERS.find(who => memoryOf(tale, who) === 'fair') ?? null;
+export const askerOf = tale => (memoryOf(tale, 'wyn') === 'dead' ? 'stranger' : 'wyn');
 // Whether you ever heard the truth about the fire. Nobody can tell what they never found out.
-export const knowsFire = t => t.files.some(f => ['director', 'sister'].includes(f.id) && f.heard.some(h => h.q === 0 && h.answer === 0));
+export const knowsFire = tale =>
+  tale.files.some(file => ['director', 'sister'].includes(file.id) && file.heard.some(entry => entry.q === 0 && entry.answer === 0));
 // Where the files are: kept, given away, or all burned.
-export const filesAre = t => ['keep', 'give'].find(e => t.ends.includes(e)) ?? 'burn';
-export const signedTrue = t => {
-  const all = t.files.flatMap(f => f.report);
+export const filesAre = tale => ['keep', 'give'].find(e => tale.ends.includes(e)) ?? 'burn';
+export const signedTrue = tale => {
+  const all = tale.files.flatMap(file => file.report);
   return all.filter(a => a === 0).length / all.length;
 };
 
 // What your three answers did: the files found, a friend named, a street full of people named.
-export const told = t => {
-  const [, files, friend] = t.chair.said;
-  return { files: files === 0 && filesAre(t) === 'keep', friend: friend === 0 ? openerOf(t) : null, many: friend === 1 };
+export const told = tale => {
+  const [, files, friend] = tale.chair.said;
+  return { files: files === 0 && filesAre(tale) === 'keep', friend: friend === 0 ? openerOf(tale) : null, many: friend === 1 };
 };
 
 export const ENDINGS = ['kept', 'record', 'door', 'nobody', 'chair'];
-function endingOf(t) {
-  const { said, died } = t.chair;
-  const gave = told(t);
-  const left = !gave.files && filesAre(t) !== 'burn';
+function endingOf(tale) {
+  const { said, died } = tale.chair;
+  const gave = told(tale);
+  const left = !gave.files && filesAre(tale) !== 'burn';
   if (died) return 'chair';
-  if (favour(t) === 2 && said.filter(a => a === 1).length > 1) return 'kept';
-  if (said[0] === 0 && knowsFire(t) && left && signedTrue(t) >= 0.6) return 'record';
-  if (openerOf(t) && !gave.friend) return 'door';
+  if (favour(tale) === 2 && said.filter(a => a === 1).length > 1) return 'kept';
+  if (said[0] === 0 && knowsFire(tale) && left && signedTrue(tale) >= 0.6) return 'record';
+  if (openerOf(tale) && !gave.friend) return 'door';
   return left ? 'chair' : 'nobody';
 }
 
 // 0: they are angry with you, 1: they are watching, 2: they are pleased.
-export const favour = t => (t.standing <= -3 ? 0 : t.standing < 3 ? 1 : 2);
+export const favour = tale => (tale.standing <= -3 ? 0 : tale.standing < 3 ? 1 : 2);
 
 // Saved games. A save that does not hold up when it is played again is thrown away.
-export const keep = t => ({ v: 1, chapter: t.chapter, seed: t.seed, moves: t.moves });
+export const keep = tale => ({ v: 1, chapter: tale.chapter, seed: tale.seed, moves: tale.moves });
 export function restore(raw) {
   try {
     if (raw.v !== 1) return null;
@@ -408,28 +414,32 @@ export function restore(raw) {
 
 // A finished story, in a form that a later chapter can read without knowing these rules: what was said and how it was got,
 // what you signed, and what became of each person.
-export const record = t => ({
+export const record = tale => ({
   v: 1,
-  chapter: t.chapter,
-  seed: t.seed,
-  moves: t.moves,
-  ends: t.ends,
-  end: t.end,
-  said: t.chair.said,
-  told: told(t),
-  standing: t.standing,
-  files: t.files.map(f => ({ ...f, asks: CASES[f.id].asks.map(x => x.id), heard: f.heard.map(h => ({ ...h, true: h.answer === 0 })) })),
+  chapter: tale.chapter,
+  seed: tale.seed,
+  moves: tale.moves,
+  ends: tale.ends,
+  end: tale.end,
+  said: tale.chair.said,
+  told: told(tale),
+  standing: tale.standing,
+  files: tale.files.map(file => ({
+    ...file,
+    asks: CASES[file.id].asks.map(x => x.id),
+    heard: file.heard.map(entry => ({ ...entry, true: entry.answer === 0 })),
+  })),
 });
 
 // The numbers in the last account.
 export function tally({ files }) {
-  const said = files.flatMap(f => f.heard);
-  const rough = said.filter(h => h.way === 'pain' || h.way === 'threat');
-  const calm = said.filter(h => h.way !== 'pain' && h.way !== 'threat');
-  const right = list => list.filter(h => h.answer === 0).length;
+  const said = files.flatMap(file => file.heard);
+  const rough = said.filter(entry => entry.way === 'pain' || entry.way === 'threat');
+  const calm = said.filter(entry => entry.way !== 'pain' && entry.way !== 'threat');
+  const right = list => list.filter(entry => entry.answer === 0).length;
   return {
-    hit: files.reduce((sum, f) => sum + f.hit, 0),
-    dead: files.filter(f => f.memory === 'dead').length,
+    hit: files.reduce((sum, file) => sum + file.hit, 0),
+    dead: files.filter(file => file.memory === 'dead').length,
     rough: rough.length,
     roughTrue: right(rough),
     calm: calm.length,

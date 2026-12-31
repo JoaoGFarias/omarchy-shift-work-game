@@ -79,52 +79,55 @@ let cup;
 let folder;
 let spots_ = [];
 const plaster = (w, h, base, low) =>
-  drawn(w, h, (c, a, b) => {
-    c.fillStyle = `#${base.getHexString()}`;
-    c.fillRect(0, 0, a, b);
-    c.fillStyle = `#${low.getHexString()}`;
-    c.fillRect(0, b * 0.58, a, b * 0.42);
-    c.fillStyle = 'rgba(0,0,0,.35)';
-    c.fillRect(0, b * 0.575, a, 3);
+  drawn(w, h, (ink, wide, high) => {
+    ink.fillStyle = `#${base.getHexString()}`;
+    ink.fillRect(0, 0, wide, high);
+    ink.fillStyle = `#${low.getHexString()}`;
+    ink.fillRect(0, high * 0.58, wide, high * 0.42);
+    ink.fillStyle = 'rgba(0,0,0,.35)';
+    ink.fillRect(0, high * 0.575, wide, 3);
     let n = 7;
-    const r = () => (n = (n * 16807) % 2147483647) / 2147483647;
+    const chance = () => (n = (n * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < 90; i++) {
-      const x = r() * a;
-      const y = r() * b;
-      const s = 20 + r() * 90;
-      const g = c.createRadialGradient(x, y, 0, x, y, s);
-      g.addColorStop(0, r() < 0.6 ? 'rgba(0,0,0,.09)' : 'rgba(255,255,255,.05)');
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      c.fillStyle = g;
-      c.fillRect(x - s, y - s, s * 2, s * 2);
+      const x = chance() * wide;
+      const y = chance() * high;
+      const s = 20 + chance() * 90;
+      const blot = ink.createRadialGradient(x, y, 0, x, y, s);
+      blot.addColorStop(0, chance() < 0.6 ? 'rgba(0,0,0,.09)' : 'rgba(255,255,255,.05)');
+      blot.addColorStop(1, 'rgba(0,0,0,0)');
+      ink.fillStyle = blot;
+      ink.fillRect(x - s, y - s, s * 2, s * 2);
     }
-    c.strokeStyle = 'rgba(0,0,0,.28)';
+    ink.strokeStyle = 'rgba(0,0,0,.28)';
     for (let i = 0; i < 7; i++) {
-      let x = r() * a;
-      let y = r() * b * 0.5;
-      c.lineWidth = 1 + r();
-      c.beginPath();
-      c.moveTo(x, y);
-      for (let k = 0; k < 7; k++) c.lineTo((x += (r() - 0.5) * 34), (y += r() * 26));
-      c.stroke();
+      let x = chance() * wide;
+      let y = chance() * high * 0.5;
+      ink.lineWidth = 1 + chance();
+      ink.beginPath();
+      ink.moveTo(x, y);
+      for (let k = 0; k < 7; k++) ink.lineTo((x += (chance() - 0.5) * 34), (y += chance() * 26));
+      ink.stroke();
     }
   });
 function dressRoom(owner) {
   if (dressed === owner) return;
   dressed = owner;
   if (dressing) scene.remove(dressing);
-  const R = ROOMS[owner];
-  const g = (dressing = new THREE.Group());
-  const wood = matt(R.wood, 0.6);
-  const dark = matt(blend_(R.wood, '#000000', 0.5), 0.6);
+  const colours = ROOMS[owner];
+  const group = (dressing = new THREE.Group());
+  const wood = matt(colours.wood, 0.6);
+  const dark = matt(blend_(colours.wood, '#000000', 0.5), 0.6);
   const metal = matt(blend_(PALETTE.foreground, '#30343c', 0.65), 0.4, { metalness: 0.5 });
   const brass = matt('#a8803a', 0.35, { metalness: 0.6 });
   const wallAt = (w, x, z, turn) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 2.9), matt('#ffffff', 0.95, { map: plaster(1024, 620, R.wall, R.low) }));
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, 2.9),
+      matt('#ffffff', 0.95, { map: plaster(1024, 620, colours.wall, colours.low) }),
+    );
     m.position.set(x, 1.45, z);
     m.rotation.y = turn;
     m.receiveShadow = true;
-    g.add(m);
+    group.add(m);
   };
   wallAt(5.2, 0, -2.6, 0);
   wallAt(6.4, -2.6, 0.6, Math.PI / 2);
@@ -132,30 +135,30 @@ function dressRoom(owner) {
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(5.2, 6.4).rotateX(-Math.PI / 2),
     matt('#ffffff', 0.7, {
-      map: drawn(512, 640, (c, a, b) => {
+      map: drawn(512, 640, (ink, wide, high) => {
         for (let y = 0; y < 10; y++)
           for (let x = 0; x < 8; x++) {
-            c.fillStyle = `#${blend_(PALETTE.background, PALETTE.foreground, (x + y) % 2 ? 0.2 : 0.3)
+            ink.fillStyle = `#${blend_(PALETTE.background, PALETTE.foreground, (x + y) % 2 ? 0.2 : 0.3)
               .lerp(col('#000000'), DARK ? 0.35 : 0.25)
               .getHexString()}`;
-            c.fillRect((x * a) / 8, (y * b) / 10, a / 8 - 1, b / 10 - 1);
+            ink.fillRect((x * wide) / 8, (y * high) / 10, wide / 8 - 1, high / 10 - 1);
           }
       }),
     }),
   );
   floor.position.z = 0.6;
   floor.receiveShadow = true;
-  g.add(floor);
-  const roof = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 6.4).rotateX(Math.PI / 2), matt(R.wall));
+  group.add(floor);
+  const roof = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 6.4).rotateX(Math.PI / 2), matt(colours.wall));
   roof.position.set(0, 2.9, 0.6);
-  g.add(roof);
-  turned(g, metal, 0.95, 0.004, -0.9, 0.13, 0.012); // the drain
+  group.add(roof);
+  turned(group, metal, 0.95, 0.004, -0.9, 0.13, 0.012); // the drain
   // The door, with a small window to the corridor.
-  block(g, dark, -1.55, 1.05, -2.57, 1.02, 2.14, 0.06);
-  block(g, wood, -1.55, 1.04, -2.54, 0.88, 2.04, 0.06);
+  block(group, dark, -1.55, 1.05, -2.57, 1.02, 2.14, 0.06);
+  block(group, wood, -1.55, 1.04, -2.54, 0.88, 2.04, 0.06);
   const pane = block(
-    g,
-    new THREE.MeshBasicMaterial({ color: blend_(R.lamp, PALETTE.background, 0.35) }),
+    group,
+    new THREE.MeshBasicMaterial({ color: blend_(colours.lamp, PALETTE.background, 0.35) }),
     -1.55,
     1.62,
     -2.5,
@@ -165,197 +168,197 @@ function dressRoom(owner) {
     false,
   );
   pane.castShadow = false;
-  for (const x of [-0.07, 0, 0.07]) block(g, dark, -1.55 + x, 1.62, -2.485, 0.012, 0.2, 0.012);
+  for (const x of [-0.07, 0, 0.07]) block(group, dark, -1.55 + x, 1.62, -2.485, 0.012, 0.2, 0.012);
   const knob = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 12), brass);
   knob.position.set(-1.2, 1, -2.47);
-  g.add(knob);
+  group.add(knob);
   // The table.
-  block(g, wood, 0, TOP - 0.025, 0, 1.7, 0.05, 0.86);
+  block(group, wood, 0, TOP - 0.025, 0, 1.7, 0.05, 0.86);
   for (const [x, z] of [
     [-0.78, -0.36],
     [0.78, -0.36],
     [-0.78, 0.36],
     [0.78, 0.36],
   ])
-    block(g, dark, x, 0.36, z, 0.06, 0.72, 0.06);
-  block(g, dark, 0, TOP - 0.1, -0.38, 1.56, 0.1, 0.03);
+    block(group, dark, x, 0.36, z, 0.06, 0.72, 0.06);
+  block(group, dark, 0, TOP - 0.1, -0.38, 1.56, 0.1, 0.03);
   if (owner === 'bureau') {
     const flag = new THREE.Mesh(
       new THREE.PlaneGeometry(0.8, 1.15),
       matt('#ffffff', 0.9, {
-        map: drawn(256, 368, (c, a, b) => {
-          c.fillStyle = R.flag;
-          c.fillRect(0, 0, a, b);
-          c.fillStyle = PALETTE.background;
-          c.fillRect(a * 0.36, 0, a * 0.28, b);
-          c.strokeStyle = R.flag;
-          c.lineWidth = 12;
-          c.beginPath();
-          c.arc(a / 2, b * 0.36, 22, 0, 7);
-          c.moveTo(a / 2, b * 0.36 + 22);
-          c.lineTo(a / 2, b * 0.68);
-          c.moveTo(a / 2, b * 0.62);
-          c.lineTo(a / 2 + 22, b * 0.62);
-          c.stroke();
+        map: drawn(256, 368, (ink, wide, high) => {
+          ink.fillStyle = colours.flag;
+          ink.fillRect(0, 0, wide, high);
+          ink.fillStyle = PALETTE.background;
+          ink.fillRect(wide * 0.36, 0, wide * 0.28, high);
+          ink.strokeStyle = colours.flag;
+          ink.lineWidth = 12;
+          ink.beginPath();
+          ink.arc(wide / 2, high * 0.36, 22, 0, 7);
+          ink.moveTo(wide / 2, high * 0.36 + 22);
+          ink.lineTo(wide / 2, high * 0.68);
+          ink.moveTo(wide / 2, high * 0.62);
+          ink.lineTo(wide / 2 + 22, high * 0.62);
+          ink.stroke();
         }),
       }),
     );
     flag.position.set(1.05, 1.75, -2.58);
     flag.receiveShadow = true;
-    g.add(flag);
-    block(g, brass, 1.05, 2.34, -2.55, 0.92, 0.025, 0.025);
+    group.add(flag);
+    block(group, brass, 1.05, 2.34, -2.55, 0.92, 0.025, 0.025);
     for (const [i, x] of [1.85, 2.3].entries()) {
-      block(g, metal, x, 0.62, -2.3, 0.42, 1.24, 0.5);
+      block(group, metal, x, 0.62, -2.3, 0.42, 1.24, 0.5);
       for (let k = 0; k < 4; k++) {
-        block(g, matt(blend_(PALETTE.foreground, '#30343c', 0.5)), x, 0.18 + k * 0.3, -2.04, 0.38, 0.27, 0.02);
-        block(g, brass, x, 0.2 + k * 0.3, -2.025, 0.1, 0.02, 0.02);
+        block(group, matt(blend_(PALETTE.foreground, '#30343c', 0.5)), x, 0.18 + k * 0.3, -2.04, 0.38, 0.27, 0.02);
+        block(group, brass, x, 0.2 + k * 0.3, -2.025, 0.1, 0.02, 0.02);
       }
     }
-    const clock = turned(g, metal, 0.05, 2.38, -2.55, 0.17, 0.05);
+    const clock = turned(group, metal, 0.05, 2.38, -2.55, 0.17, 0.05);
     clock.rotation.x = Math.PI / 2;
     const face = new THREE.Mesh(
       new THREE.CircleGeometry(0.145, 32),
       matt('#ffffff', 0.6, {
-        map: drawn(128, 128, (c, a) => {
-          c.fillStyle = '#e9e5da';
-          c.fillRect(0, 0, a, a);
-          c.strokeStyle = '#1c1c1c';
-          c.lineWidth = 4;
+        map: drawn(128, 128, (ink, wide) => {
+          ink.fillStyle = '#e9e5da';
+          ink.fillRect(0, 0, wide, wide);
+          ink.strokeStyle = '#1c1c1c';
+          ink.lineWidth = 4;
           for (let i = 0; i < 12; i++) {
             const t = (i * Math.PI) / 6;
-            c.beginPath();
-            c.moveTo(64 + Math.cos(t) * 48, 64 + Math.sin(t) * 48);
-            c.lineTo(64 + Math.cos(t) * 57, 64 + Math.sin(t) * 57);
-            c.stroke();
+            ink.beginPath();
+            ink.moveTo(64 + Math.cos(t) * 48, 64 + Math.sin(t) * 48);
+            ink.lineTo(64 + Math.cos(t) * 57, 64 + Math.sin(t) * 57);
+            ink.stroke();
           }
-          c.lineWidth = 6;
-          c.beginPath();
-          c.moveTo(64, 64);
-          c.lineTo(42, 40);
-          c.moveTo(64, 64);
-          c.lineTo(100, 52);
-          c.stroke();
+          ink.lineWidth = 6;
+          ink.beginPath();
+          ink.moveTo(64, 64);
+          ink.lineTo(42, 40);
+          ink.moveTo(64, 64);
+          ink.lineTo(100, 52);
+          ink.stroke();
         }),
       }),
     );
     face.position.set(0.05, 2.38, -2.52);
-    g.add(face);
+    group.add(face);
   }
   if (owner === 'water') {
     const cloth = new THREE.Mesh(
       new THREE.PlaneGeometry(1.7, 1.2),
       matt('#ffffff', 0.95, {
-        map: drawn(512, 362, (c, a, b) => {
-          c.fillStyle = `#${blend_(R.flag, '#0a1a24', 0.35).getHexString()}`;
-          c.fillRect(0, 0, a, b);
-          c.strokeStyle = PALETTE.background;
-          c.lineWidth = 16;
+        map: drawn(512, 362, (ink, wide, high) => {
+          ink.fillStyle = `#${blend_(colours.flag, '#0a1a24', 0.35).getHexString()}`;
+          ink.fillRect(0, 0, wide, high);
+          ink.strokeStyle = PALETTE.background;
+          ink.lineWidth = 16;
           for (const y of [0.62, 0.74, 0.86]) {
-            c.beginPath();
-            for (let x = -10; x < a + 20; x += 8) c.lineTo(x, b * y + Math.sin(x / 26) * 9);
-            c.stroke();
+            ink.beginPath();
+            for (let x = -10; x < wide + 20; x += 8) ink.lineTo(x, high * y + Math.sin(x / 26) * 9);
+            ink.stroke();
           }
-          c.fillStyle = PALETTE.yellow;
-          c.beginPath();
-          c.arc(a / 2, b * 0.32, 44, 0, 7);
-          c.fill();
-          c.fillRect(a / 2 - 26, b * 0.32 + 38, 52, 16);
+          ink.fillStyle = PALETTE.yellow;
+          ink.beginPath();
+          ink.arc(wide / 2, high * 0.32, 44, 0, 7);
+          ink.fill();
+          ink.fillRect(wide / 2 - 26, high * 0.32 + 38, 52, 16);
         }),
       }),
     );
     cloth.position.set(1.05, 1.72, -2.57);
     cloth.rotation.z = -0.03;
-    g.add(cloth);
+    group.add(cloth);
     // Where the Bureau's clock hung the paint is still clean, and little flags go across all of it.
-    const pale = new THREE.Mesh(new THREE.CircleGeometry(0.18, 32), matt(blend_(R.wall, PALETTE.foreground, 0.16)));
+    const pale = new THREE.Mesh(new THREE.CircleGeometry(0.18, 32), matt(blend_(colours.wall, PALETTE.foreground, 0.16)));
     pale.position.set(0.05, 2.38, -2.59);
-    g.add(pale);
-    turned(g, metal, 0.05, 2.38, -2.575, 0.008, 0.03).rotation.x = Math.PI / 2;
+    group.add(pale);
+    turned(group, metal, 0.05, 2.38, -2.575, 0.008, 0.03).rotation.x = Math.PI / 2;
     for (let i = 0; i < 13; i++) {
       const m = new THREE.Mesh(
         new THREE.CircleGeometry(0.1, 3, -Math.PI / 2),
-        matt([R.flag, PALETTE.yellow, PALETTE.foreground][i % 3], 0.95, { side: THREE.DoubleSide }),
+        matt([colours.flag, PALETTE.yellow, PALETTE.foreground][i % 3], 0.95, { side: THREE.DoubleSide }),
       );
       m.position.set(-2.4 + i * 0.4, 2.62 - Math.sin(((i % 6) / 6) * Math.PI) * 0.12, -2.55);
-      g.add(m);
+      group.add(m);
     }
-    block(g, wood, 1.6, 0.42, -2.2, 1.6, 0.05, 0.36);
-    for (const x of [0.95, 2.25]) block(g, dark, x, 0.2, -2.2, 0.06, 0.4, 0.3);
+    block(group, wood, 1.6, 0.42, -2.2, 1.6, 0.05, 0.36);
+    for (const x of [0.95, 2.25]) block(group, dark, x, 0.2, -2.2, 0.06, 0.4, 0.3);
     for (const [x, z] of [
       [-0.62, -0.24],
       [0.68, -0.28],
       [1.5, -2.2],
     ]) {
       const y = x === 1.5 ? 0.45 : TOP;
-      turned(g, matt('#efe6cf', 0.5), x, y + 0.06, z, 0.022, 0.12);
+      turned(group, matt('#efe6cf', 0.5), x, y + 0.06, z, 0.022, 0.12);
       const f = new THREE.Mesh(new THREE.SphereGeometry(0.013, 12, 10), new THREE.MeshBasicMaterial({ color: '#ffd37a' }));
       f.scale.y = 2;
       f.position.set(x, y + 0.145, z);
-      g.add(f);
+      group.add(f);
     }
   }
   if (owner === 'carrow') {
     const rug = new THREE.Mesh(
       new THREE.PlaneGeometry(3.6, 3).rotateX(-Math.PI / 2),
       matt('#ffffff', 1, {
-        map: drawn(512, 426, (c, a, b) => {
-          c.fillStyle = `#${blend_(PALETTE.red, '#1a0808', 0.6).getHexString()}`;
-          c.fillRect(0, 0, a, b);
-          c.strokeStyle = PALETTE.yellow;
-          c.lineWidth = 6;
-          c.strokeRect(18, 18, a - 36, b - 36);
-          c.lineWidth = 2;
-          c.strokeRect(34, 34, a - 68, b - 68);
+        map: drawn(512, 426, (ink, wide, high) => {
+          ink.fillStyle = `#${blend_(PALETTE.red, '#1a0808', 0.6).getHexString()}`;
+          ink.fillRect(0, 0, wide, high);
+          ink.strokeStyle = PALETTE.yellow;
+          ink.lineWidth = 6;
+          ink.strokeRect(18, 18, wide - 36, high - 36);
+          ink.lineWidth = 2;
+          ink.strokeRect(34, 34, wide - 68, high - 68);
           for (let i = 0; i < 9; i++)
             for (let j = 0; j < 7; j++) {
-              c.save();
-              c.translate(70 + i * 46, 60 + j * 50);
-              c.rotate(Math.PI / 4);
-              c.strokeRect(-9, -9, 18, 18);
-              c.restore();
+              ink.save();
+              ink.translate(70 + i * 46, 60 + j * 50);
+              ink.rotate(Math.PI / 4);
+              ink.strokeRect(-9, -9, 18, 18);
+              ink.restore();
             }
         }),
       }),
     );
     rug.position.set(0, 0.006, -0.6);
     rug.receiveShadow = true;
-    g.add(rug);
-    block(g, brass, 1.05, 1.72, -2.57, 1.02, 0.78, 0.05);
+    group.add(rug);
+    block(group, brass, 1.05, 1.72, -2.57, 1.02, 0.78, 0.05);
     const art = new THREE.Mesh(
       new THREE.PlaneGeometry(0.9, 0.66),
       matt('#ffffff', 0.5, {
-        map: drawn(256, 188, (c, a, b) => {
-          const s = c.createLinearGradient(0, 0, 0, b);
+        map: drawn(256, 188, (ink, wide, high) => {
+          const s = ink.createLinearGradient(0, 0, 0, high);
           s.addColorStop(0, '#3b4754');
           s.addColorStop(1, '#8a7b5c');
-          c.fillStyle = s;
-          c.fillRect(0, 0, a, b);
-          c.fillStyle = '#20241f';
-          c.beginPath();
-          c.moveTo(0, b);
-          c.lineTo(0, 120);
-          c.quadraticCurveTo(80, 84, 140, 126);
-          c.quadraticCurveTo(200, 100, a, 130);
-          c.lineTo(a, b);
-          c.fill();
+          ink.fillStyle = s;
+          ink.fillRect(0, 0, wide, high);
+          ink.fillStyle = '#20241f';
+          ink.beginPath();
+          ink.moveTo(0, high);
+          ink.lineTo(0, 120);
+          ink.quadraticCurveTo(80, 84, 140, 126);
+          ink.quadraticCurveTo(200, 100, wide, 130);
+          ink.lineTo(wide, high);
+          ink.fill();
         }),
       }),
     );
     art.position.set(1.05, 1.72, -2.54);
-    g.add(art);
+    group.add(art);
     // The pupil's chair by the wall, and a warm lamp over the drinks.
-    block(g, dark, -0.55, 0.45, -2.3, 0.42, 0.05, 0.4);
-    block(g, dark, -0.55, 0.78, -2.48, 0.42, 0.62, 0.04);
+    block(group, dark, -0.55, 0.45, -2.3, 0.42, 0.05, 0.4);
+    block(group, dark, -0.55, 0.78, -2.48, 0.42, 0.62, 0.04);
     for (const [x, z] of [
       [-0.73, -2.13],
       [-0.37, -2.13],
       [-0.73, -2.47],
       [-0.37, -2.47],
     ])
-      block(g, dark, x, 0.22, z, 0.035, 0.44, 0.035);
+      block(group, dark, x, 0.22, z, 0.035, 0.44, 0.035);
     const shade = turned(
-      g,
-      new THREE.MeshBasicMaterial({ color: blend_(R.lamp, PALETTE.background, 0.2) }),
+      group,
+      new THREE.MeshBasicMaterial({ color: blend_(colours.lamp, PALETTE.background, 0.2) }),
       2.05,
       1.62,
       -2.42,
@@ -364,21 +367,21 @@ function dressRoom(owner) {
       0.08,
     );
     shade.castShadow = false;
-    turned(g, brass, 2.05, 1.5, -2.42, 0.012, 0.12);
-    block(g, wood, 1.7, 0.4, -2.15, 0.9, 0.8, 0.45);
+    turned(group, brass, 2.05, 1.5, -2.42, 0.012, 0.12);
+    block(group, wood, 1.7, 0.4, -2.15, 0.9, 0.8, 0.45);
     for (const [x, h] of [
       [1.5, 0.26],
       [1.68, 0.2],
       [1.86, 0.3],
     ]) {
-      turned(g, matt(blend_(PALETTE.orange, '#3a1a08', 0.5), 0.15), x, 0.8 + h / 2, -2.12, 0.045, h, 0.03);
-      turned(g, brass, x, 0.8 + h + 0.03, -2.12, 0.014, 0.06);
+      turned(group, matt(blend_(PALETTE.orange, '#3a1a08', 0.5), 0.15), x, 0.8 + h / 2, -2.12, 0.045, h, 0.03);
+      turned(group, brass, x, 0.8 + h + 0.03, -2.12, 0.014, 0.06);
     }
   }
   if (folder) folder.visible = owner !== 'carrow'; // nothing is written down there
-  scene.add(g);
-  lamp.color.set(R.lamp);
-  bulb.color.set(R.lamp);
+  scene.add(group);
+  lamp.color.set(colours.lamp);
+  bulb.color.set(colours.lamp);
   lampShade.material.color.copy(blend_(owner === 'carrow' ? PALETTE.red : '#2f3a34', '#000000', 0.25));
   renderer.shadowMap.needsUpdate = true;
 }
@@ -472,7 +475,7 @@ function buildHands() {
   const cuff = matt('#d9d6cc', 0.8);
   hands = [];
   for (const side of [-1, 1]) {
-    const h = new THREE.Group();
+    const hand = new THREE.Group();
     const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.075, 1.1, 20).rotateX(Math.PI / 2), cloth);
     const edge = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.037, 0.03, 20).rotateX(Math.PI / 2), cuff);
     arm.position.z = 0.65;
@@ -480,8 +483,8 @@ function buildHands() {
     const palm = new THREE.Mesh(new THREE.SphereGeometry(0.05, 24, 18), skin);
     palm.scale.set(0.86, 0.42, 1.05);
     palm.position.z = 0.03;
-    h.add(arm, edge, palm);
-    h.userData.fingers = [];
+    hand.add(arm, edge, palm);
+    hand.userData.fingers = [];
     for (let i = 0; i < 5; i++) {
       const thumb = i === 4;
       const root = new THREE.Group();
@@ -505,13 +508,13 @@ function buildHands() {
         at = joint;
         if (k === 0) root.userData.joint = joint;
       }
-      h.add(root);
-      h.userData.fingers.push(root);
+      hand.add(root);
+      hand.userData.fingers.push(root);
     }
     for (const m of [arm, edge, palm]) m.castShadow = m.receiveShadow = true;
-    h.userData.side = side;
-    scene.add(h);
-    hands.push(h);
+    hand.userData.side = side;
+    scene.add(hand);
+    hands.push(hand);
   }
   hands.skin = skin;
   hands.clean = skin.color.clone();
@@ -584,28 +587,32 @@ function moveHands(dt, less) {
   const busy = act.t < SECONDS_;
   const blow = busy && act.way === 'pain';
   const k = busy && !blow && act.way ? Math.sin(Math.min(1, act.t / SECONDS_) * Math.PI) ** 0.6 : 0;
-  hands.forEach((h, i) => {
+  hands.forEach((hand, i) => {
     const rest = REST[i];
     const to = HANDS[act.way]?.[i] ?? rest;
-    const p = rest.map((v, n) => v + (to[n] - v) * k);
-    const f = h.userData.fingers;
+    const pose = rest.map((v, n) => v + (to[n] - v) * k);
+    const fingers = hand.userData.fingers;
     if (blow && i === 1 && !less) {
       const t = (act.t % 0.6) / 0.6;
       const out = act.t < 1.2 ? (t < 0.35 ? (-0.25 * t) / 0.35 : t < 0.5 ? -0.25 + (1.25 * (t - 0.35)) / 0.15 : 1 - (t - 0.5) / 0.5) : 0;
-      p[0] = 0.36 - 0.24 * out;
-      p[1] = 0.3 + 0.17 * out;
-      p[2] = 0.3 - 0.84 * Math.max(-0.3, out);
-      p[3] = 0.5;
-      p[4] = 0.5;
-      p[5] = 1.5;
+      pose[0] = 0.36 - 0.24 * out;
+      pose[1] = 0.3 + 0.17 * out;
+      pose[2] = 0.3 - 0.84 * Math.max(-0.3, out);
+      pose[3] = 0.5;
+      pose[4] = 0.5;
+      pose[5] = 1.5;
     }
-    const s = calm() ? 30 : blow ? 40 : 11;
-    h.position.set(near_(h.position.x, p[0], s, dt), near_(h.position.y, TOP + p[1], s, dt), near_(h.position.z, p[2], s, dt));
-    h.rotation.set(p[4] + 0.12, near_(h.rotation.y, p[3], s, dt), 0);
-    f.forEach((r, n) => {
-      const c = p[5] * (n === 4 ? 0.4 : 1);
-      r.rotation.x = near_(r.rotation.x, -c * 0.8, s, dt);
-      r.userData.joint.rotation.x = r.rotation.x * 1.2;
+    const speed = calm() ? 30 : blow ? 40 : 11;
+    hand.position.set(
+      near_(hand.position.x, pose[0], speed, dt),
+      near_(hand.position.y, TOP + pose[1], speed, dt),
+      near_(hand.position.z, pose[2], speed, dt),
+    );
+    hand.rotation.set(pose[4] + 0.12, near_(hand.rotation.y, pose[3], speed, dt), 0);
+    fingers.forEach((root, n) => {
+      const curl = pose[5] * (n === 4 ? 0.4 : 1);
+      root.rotation.x = near_(root.rotation.x, -curl * 0.8, speed, dt);
+      root.userData.joint.rotation.x = root.rotation.x * 1.2;
     });
   });
 }

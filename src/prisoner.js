@@ -17,11 +17,11 @@ const LOOKS = {
 
 const gauss = (x, y, a, b, w, h = w) => Math.exp(-(((x - a) / w) ** 2) - ((y - b) / h) ** 2);
 function headShape(scale, cut) {
-  const g = new THREE.SphereGeometry(1, 128, 88);
-  const p = g.attributes.position;
+  const ball = new THREE.SphereGeometry(1, 128, 88);
+  const points = ball.attributes.position;
   const v = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i);
+  for (let i = 0; i < points.count; i++) {
+    v.fromBufferAttribute(points, i);
     let { x, y, z } = v;
     const f = Math.max(0, z);
     const jaw = y < -0.1 ? 1 - 0.3 * Math.min(1, (-0.1 - y) / 0.8) : 1;
@@ -42,10 +42,10 @@ function headShape(scale, cut) {
       y = y * cut + 0.02;
       z *= cut;
     }
-    p.setXYZ(i, x * 0.079 * scale, y * 0.112, z * 0.093);
+    points.setXYZ(i, x * 0.079 * scale, y * 0.112, z * 0.093);
   }
-  g.computeVertexNormals();
-  return g;
+  ball.computeVertexNormals();
+  return ball;
 }
 
 const LIMB = new THREE.CapsuleGeometry(1, 1, 8, 20);
@@ -63,12 +63,12 @@ let man = null;
 function seat(id, asks = false) {
   if (man?.id === id && man.asks === asks) return;
   if (man) scene.remove(man.group);
-  const L = LOOKS[id];
-  const tone = blend_(L.skin, PALETTE.foreground, 0.06);
+  const appearance = LOOKS[id];
+  const tone = blend_(appearance.skin, PALETTE.foreground, 0.06);
   const skin = matt(tone, 0.6);
-  const cloth = matt(blend_(L.cloth, PALETTE.background, 0.12), 0.95);
-  const collar = matt(blend_(L.collar, L.cloth, 0.45), 0.9);
-  const hair = matt(L.hair, 0.85, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const cloth = matt(blend_(appearance.cloth, PALETTE.background, 0.12), 0.95);
+  const collar = matt(blend_(appearance.collar, appearance.cloth, 0.45), 0.9);
+  const hair = matt(appearance.hair, 0.85, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const wood = matt(ROOMS[dressed].wood, 0.7);
   const group = new THREE.Group();
   scene.add(group);
@@ -102,14 +102,14 @@ function seat(id, asks = false) {
     ),
     cloth,
   );
-  trunk.scale.set(1.08 * L.wide, 1, 0.68);
+  trunk.scale.set(1.08 * appearance.wide, 1, 0.68);
   trunk.castShadow = trunk.receiveShadow = true;
   const chest = new THREE.Group();
   chest.add(trunk);
   hips.add(chest);
   for (const x of [-1, 1]) {
     const s = new THREE.Mesh(new THREE.SphereGeometry(0.056, 24, 18), cloth);
-    s.position.set(x * 0.168 * L.wide, 0.438, 0);
+    s.position.set(x * 0.168 * appearance.wide, 0.438, 0);
     s.castShadow = true;
     chest.add(s);
   }
@@ -134,7 +134,7 @@ function seat(id, asks = false) {
   head.position.set(0, 0.192, 0.018);
   head.scale.setScalar(1.13);
   neck.add(head);
-  const faceGeo = headShape(L.wide);
+  const faceGeo = headShape(appearance.wide);
   const face = new THREE.Mesh(faceGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }));
   faceGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(faceGeo.attributes.position.count * 3), 3));
   face.castShadow = face.receiveShadow = true;
@@ -142,23 +142,23 @@ function seat(id, asks = false) {
   for (const x of [-1, 1]) {
     const ear = new THREE.Mesh(new THREE.SphereGeometry(0.02, 18, 14), skin);
     ear.scale.set(0.42, 1.2, 0.8);
-    ear.position.set(x * 0.079 * L.wide, 0.0, -0.004);
+    ear.position.set(x * 0.079 * appearance.wide, 0.0, -0.004);
     ear.rotation.y = x * 0.35;
     head.add(ear);
   }
   // Hair is the head's own shape, a little larger, with the face cut out of it.
   // Below the hair line it sinks under the skin, so the edge is a clean one.
-  const thick = L.style === 'crop' ? 1.045 : 1.1;
-  const cap = headShape(L.wide * 1.02, thick);
+  const thick = appearance.style === 'crop' ? 1.045 : 1.1;
+  const cap = headShape(appearance.wide * 1.02, thick);
   const sunk = 0.88 / thick;
   const cp = cap.attributes.position;
-  const low = { short: -0.02, crop: 0.005, bun: -0.045, long: -0.1 }[L.style];
+  const low = { short: -0.02, crop: 0.005, bun: -0.045, long: -0.1 }[appearance.style];
   const soft = THREE.MathUtils.smoothstep;
   for (let i = 0; i < cp.count; i++) {
     const x = cp.getX(i);
     const y = cp.getY(i);
     const z = cp.getZ(i);
-    const front = 0.066 + (L.style === 'short' ? 0.004 * Math.sin(x * 90 + 1) : 0) - Math.max(0, Math.abs(x) - 0.046) * 2.2;
+    const front = 0.066 + (appearance.style === 'short' ? 0.004 * Math.sin(x * 90 + 1) : 0) - Math.max(0, Math.abs(x) - 0.046) * 2.2;
     const line = THREE.MathUtils.lerp(low, front, soft(z, -0.028, 0.03));
     const k = sunk + (1 - sunk) * soft(y, line - 0.007, line + 0.006);
     cp.setXYZ(i, x * k, y * k, z * k);
@@ -167,13 +167,13 @@ function seat(id, asks = false) {
   const hairs = new THREE.Mesh(cap, hair);
   hairs.castShadow = true;
   head.add(hairs);
-  if (L.style === 'bun') {
+  if (appearance.style === 'bun') {
     const b = new THREE.Mesh(new THREE.SphereGeometry(0.042, 24, 18), hair);
     b.position.set(0, 0.075, -0.1);
     b.castShadow = true;
     head.add(b);
   }
-  if (L.style === 'long')
+  if (appearance.style === 'long')
     for (const x of [-1, 1]) {
       const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, 0.12, 8, 18), hair);
       b.position.set(x * 0.072, -0.055, -0.04);
@@ -186,7 +186,7 @@ function seat(id, asks = false) {
   const lids = [];
   const brows = [];
   const white = matt('#e2dcd3', 0.25);
-  const iris = matt(L.age ? '#4d6470' : '#3a2718', 0.2);
+  const iris = matt(appearance.age ? '#4d6470' : '#3a2718', 0.2);
   const pupil = new THREE.MeshBasicMaterial({ color: '#080606' });
   for (const x of [-1, 1]) {
     const eye = new THREE.Group();
@@ -219,7 +219,7 @@ function seat(id, asks = false) {
         [0.017, -0.002, -0.006],
       ].map(a => new THREE.Vector3(...a)),
     );
-    const brow = new THREE.Mesh(new THREE.TubeGeometry(bow, 16, 0.0028, 8), matt(L.brow, 0.9));
+    const brow = new THREE.Mesh(new THREE.TubeGeometry(bow, 16, 0.0028, 8), matt(appearance.brow, 0.9));
     brow.position.set(x * 0.031, 0.033, 0.0905);
     brow.rotation.y = x * 0.35;
     brow.scale.z = 0.7;
@@ -309,7 +309,7 @@ function seat(id, asks = false) {
     bar,
     tone,
     skin,
-    L,
+    L: appearance,
     now: { fear: 0.4, trust: 0.2, strength: 0.8 },
     breath: 0,
     hit: 0,
@@ -342,43 +342,43 @@ function paintFace(wounds, less) {
   const key = less ? 0 : wounds;
   if (man.wounds === key) return;
   man.wounds = key;
-  const { face, L, tone } = man;
-  const p = face.geometry.attributes.position;
-  const c = face.geometry.attributes.color;
-  const s = new THREE.Color();
-  const k = key && Math.min(1, 0.55 + key * 0.15);
+  const { face, L: appearance, tone } = man;
+  const points = face.geometry.attributes.position;
+  const colours = face.geometry.attributes.color;
+  const colour = new THREE.Color();
+  const bruising = key && Math.min(1, 0.55 + key * 0.15);
   const bruise = blend_(tone, '#3d1240', 0.85);
   const blood = col('#8a0d10');
   const deep = blend_(tone, '#6b2f22', 0.45);
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i) / 0.079;
-    const y = p.getY(i) / 0.112;
-    const front = p.getZ(i) > 0.01 ? 1 : 0;
-    s.copy(tone);
-    s.lerp(
+  for (let i = 0; i < points.count; i++) {
+    const x = points.getX(i) / 0.079;
+    const y = points.getY(i) / 0.112;
+    const front = points.getZ(i) > 0.01 ? 1 : 0;
+    colour.copy(tone);
+    colour.lerp(
       deep,
       front *
         (0.4 * (gauss(x, y, -0.37, 0.05, 0.2, 0.12) + gauss(x, y, 0.37, 0.05, 0.2, 0.12)) +
           0.28 * gauss(x, y, 0, -0.1, 0.13) +
           0.16 * (gauss(x, y, -0.5, -0.2, 0.2) + gauss(x, y, 0.5, -0.2, 0.2))),
     );
-    if (L.age)
+    if (appearance.age)
       for (const at of [-1, 1])
-        s.lerp(
+        colour.lerp(
           deep,
           front *
             0.5 *
-            L.age *
+            appearance.age *
             (gauss(x - at * 0.02 + (y + 0.3) * at * 0.5, y, at * 0.33, -0.34, 0.035, 0.18) +
               0.6 * gauss(x, y, at * 0.36, -0.06, 0.18, 0.022) +
               0.4 * gauss(x, y, 0, 0.5, 0.35, 0.018)),
         );
-    if (k) {
-      s.lerp(
+    if (bruising) {
+      colour.lerp(
         bruise,
         clamp(
           front *
-            k *
+            bruising *
             (gauss(x, y, 0.4, 0.07, 0.24, 0.2) +
               (key > 1 ? 0.8 * gauss(x, y, -0.5, -0.33, 0.24) : 0) +
               (key > 2 ? 0.7 * gauss(x, y, -0.3, 0.45, 0.2) : 0)),
@@ -393,92 +393,95 @@ function paintFace(wounds, less) {
         0,
         1,
       );
-      s.lerp(blood, run);
+      colour.lerp(blood, run);
     }
-    c.setXYZ(i, s.r, s.g, s.b);
+    colours.setXYZ(i, colour.r, colour.g, colour.b);
   }
-  c.needsUpdate = true;
-  for (const lid of man.lids[1]) lid.material.color.copy(blend_(tone, '#6b2f22', 0.22)).lerp(bruise, k * 0.7);
+  colours.needsUpdate = true;
+  for (const lid of man.lids[1]) lid.material.color.copy(blend_(tone, '#6b2f22', 0.22)).lerp(bruise, bruising * 0.7);
 }
 
-const _a = new THREE.Vector3();
-const _b = new THREE.Vector3();
-function livePrisoner(dt, s, less) {
-  const m = man;
-  const n = m.now;
+const scratchShoulder = new THREE.Vector3();
+const scratchWrist = new THREE.Vector3();
+function livePrisoner(dt, session, less) {
+  const sitter = man;
+  const now = sitter.now;
   const ease = (k, to) => {
-    n[k] = near_(n[k], to, 2.5, dt);
+    now[k] = near_(now[k], to, 2.5, dt);
   };
-  ease('fear', s.fear / 100);
-  ease('trust', s.trust / 100);
-  ease('strength', s.strength / 100);
-  m.dead = near_(m.dead, s.died ? 1 : 0, 3, dt);
-  const d = m.dead;
-  const live = 1 - d;
+  ease('fear', session.fear / 100);
+  ease('trust', session.trust / 100);
+  ease('strength', session.strength / 100);
+  sitter.dead = near_(sitter.dead, session.died ? 1 : 0, 3, dt);
+  const dead = sitter.dead;
+  const live = 1 - dead;
   const still = calm();
-  m.breath += dt * (1.5 + n.fear * 2.6 + (1 - n.strength) * 0.6) * live;
-  m.hit = Math.max(0, m.hit - dt * 1.6);
-  m.flinch = Math.max(0, m.flinch - dt * 1.2);
-  m.talk = Math.max(0, m.talk - dt);
-  m.blink -= dt;
-  if (m.blink < -0.14) m.blink = 1.2 + Math.random() * 3.5;
-  const inhale = still ? 0 : Math.sin(m.breath) * live;
-  const shake_ = still ? 0 : (Math.sin(m.breath * 9.1) + Math.sin(m.breath * 13.7)) * 0.0022 * n.fear * live;
-  const weak = 1 - n.strength;
-  const hit = Math.sin(m.hit * Math.PI) * (still ? 0.25 : 1);
-  const shy = m.flinch;
-  m.chest.rotation.set(
-    0.05 + weak * 0.3 + n.trust * 0.06 - shy * 0.2 - n.fear * 0.03 + d * 0.38,
+  sitter.breath += dt * (1.5 + now.fear * 2.6 + (1 - now.strength) * 0.6) * live;
+  sitter.hit = Math.max(0, sitter.hit - dt * 1.6);
+  sitter.flinch = Math.max(0, sitter.flinch - dt * 1.2);
+  sitter.talk = Math.max(0, sitter.talk - dt);
+  sitter.blink -= dt;
+  if (sitter.blink < -0.14) sitter.blink = 1.2 + Math.random() * 3.5;
+  const inhale = still ? 0 : Math.sin(sitter.breath) * live;
+  const shake_ = still ? 0 : (Math.sin(sitter.breath * 9.1) + Math.sin(sitter.breath * 13.7)) * 0.0022 * now.fear * live;
+  const weak = 1 - now.strength;
+  const hit = Math.sin(sitter.hit * Math.PI) * (still ? 0.25 : 1);
+  const shy = sitter.flinch;
+  sitter.chest.rotation.set(
+    0.05 + weak * 0.3 + now.trust * 0.06 - shy * 0.2 - now.fear * 0.03 + dead * 0.38,
     hit * 0.24,
     hit * 0.1 + weak * 0.05 + shake_,
   );
-  m.chest.scale.set(1 + inhale * 0.008, 1 + inhale * 0.01, 1 + inhale * 0.03);
-  m.chest.position.y = n.fear * 0.008 - d * 0.03;
+  sitter.chest.scale.set(1 + inhale * 0.008, 1 + inhale * 0.01, 1 + inhale * 0.03);
+  sitter.chest.position.y = now.fear * 0.008 - dead * 0.03;
   // Fear turns the eyes away; trust brings them back.
-  const turn = (1 - n.trust) * (0.16 + 0.16 * n.fear);
-  if (Math.random() < dt * (0.5 + n.fear)) m.away = (Math.random() - 0.5) * 2;
-  const gaze = m.away * turn * live;
-  n.gaze = near_(n.gaze ?? 0, gaze, 6, dt);
-  m.neck.rotation.set(
-    0.06 + weak * 0.24 + n.fear * 0.14 - n.trust * 0.12 - shy * 0.06 + d * 0.75 - inhale * 0.012,
-    n.gaze + hit * 0.75 + shy * 0.3,
-    hit * 0.4 + shy * 0.12 + weak * 0.08 + d * 0.32,
+  const turn = (1 - now.trust) * (0.16 + 0.16 * now.fear);
+  if (Math.random() < dt * (0.5 + now.fear)) sitter.away = (Math.random() - 0.5) * 2;
+  const gaze = sitter.away * turn * live;
+  now.gaze = near_(now.gaze ?? 0, gaze, 6, dt);
+  sitter.neck.rotation.set(
+    0.06 + weak * 0.24 + now.fear * 0.14 - now.trust * 0.12 - shy * 0.06 + dead * 0.75 - inhale * 0.012,
+    now.gaze + hit * 0.75 + shy * 0.3,
+    hit * 0.4 + shy * 0.12 + weak * 0.08 + dead * 0.32,
   );
-  m.head.rotation.x = -weak * 0.05 + shake_ * 4;
-  const wide = clamp(0.6 + n.fear * 0.62 - weak * 0.45 - shy * 0.9 - hit * 0.9, 0.04, 1.3) * (m.blink < 0 ? 0.05 : 1) * (1 - d * 0.75);
-  const swollen = m.wounds > 1 ? 0.45 : 1;
-  m.lids.forEach(([top, low], i) => {
+  sitter.head.rotation.x = -weak * 0.05 + shake_ * 4;
+  const wide =
+    clamp(0.6 + now.fear * 0.62 - weak * 0.45 - shy * 0.9 - hit * 0.9, 0.04, 1.3) * (sitter.blink < 0 ? 0.05 : 1) * (1 - dead * 0.75);
+  const swollen = sitter.wounds > 1 ? 0.45 : 1;
+  sitter.lids.forEach(([top, low], i) => {
     const o = wide * (i ? swollen : 1);
     top.rotation.x = 0.5 - o * 0.95;
     low.rotation.x = Math.PI + 0.42 + o * 0.12;
   });
-  for (const e of m.eyes) e.rotation.set(weak * 0.1 + (1 - n.trust) * 0.16 - 0.05, n.gaze * 0.9, 0);
-  m.brows.forEach((b, i) => {
+  for (const e of sitter.eyes) e.rotation.set(weak * 0.1 + (1 - now.trust) * 0.16 - 0.05, now.gaze * 0.9, 0);
+  sitter.brows.forEach((b, i) => {
     const x = i ? 1 : -1;
-    b.rotation.z = x * (-0.12 - n.fear * 0.42 - hit * 0.3 + (shy + hit) * 0.35) * live;
-    b.position.y = 0.033 + n.fear * 0.004 * live - (hit + shy) * 0.005;
+    b.rotation.z = x * (-0.12 - now.fear * 0.42 - hit * 0.3 + (shy + hit) * 0.35) * live;
+    b.position.y = 0.033 + now.fear * 0.004 * live - (hit + shy) * 0.005;
   });
   const open = clamp(
-    (m.talk > 0 && !still ? 0.35 + 0.35 * Math.sin(m.talk * 17) * Math.sin(m.talk * 7.3) : 0) +
-      n.fear * 0.12 +
+    (sitter.talk > 0 && !still ? 0.35 + 0.35 * Math.sin(sitter.talk * 17) * Math.sin(sitter.talk * 7.3) : 0) +
+      now.fear * 0.12 +
       weak * 0.14 +
       hit * 0.5 +
-      d * 0.2,
+      dead * 0.2,
     0,
     1,
   );
-  m.upper.position.y = 0.0012 + open * 0.003;
-  m.under.position.y = -0.0012 - open * 0.0085;
-  m.hole.scale.y = 0.05 + open * 0.38;
-  m.hole.position.y = -open * 0.003;
-  m.mouth.scale.x = 1 - open * 0.14 + shy * 0.1;
-  paintFace(m.asks ? 0 : s.blows + (s.harl ? 2 : 0) + (PEOPLE[m.id].hurt ? 1 : 0), less);
+  sitter.upper.position.y = 0.0012 + open * 0.003;
+  sitter.under.position.y = -0.0012 - open * 0.0085;
+  sitter.hole.scale.y = 0.05 + open * 0.38;
+  sitter.hole.position.y = -open * 0.003;
+  sitter.mouth.scale.x = 1 - open * 0.14 + shy * 0.1;
+  paintFace(sitter.asks ? 0 : session.blows + (session.harl ? 2 : 0) + (PEOPLE[sitter.id].hurt ? 1 : 0), less);
   // Arms: the shoulder moves with the body, the hand stays on the table, the elbow finds its place between them.
-  m.group.updateMatrixWorld(true);
-  const pull = n.fear * 0.05 + shy * 0.07 + hit * 0.05;
-  for (const { side, upperArm, fore, hand, fingers } of m.arms) {
-    const shoulder = m.chest.localToWorld(_a.set(side * 0.178 * m.L.wide, 0.435, 0)).clone();
-    const wrist = _b.set(side * (0.095 - n.fear * 0.012) + shake_ * 1.5, TOP + 0.024, -0.26 - pull - d * 0.02 - weak * 0.03).clone();
+  sitter.group.updateMatrixWorld(true);
+  const pull = now.fear * 0.05 + shy * 0.07 + hit * 0.05;
+  for (const { side, upperArm, fore, hand, fingers } of sitter.arms) {
+    const shoulder = sitter.chest.localToWorld(scratchShoulder.set(side * 0.178 * sitter.L.wide, 0.435, 0)).clone();
+    const wrist = scratchWrist
+      .set(side * (0.095 - now.fear * 0.012) + shake_ * 1.5, TOP + 0.024, -0.26 - pull - dead * 0.02 - weak * 0.03)
+      .clone();
     const to = wrist.clone().add(new THREE.Vector3(side * 0.012, 0.012, -0.05));
     const span = to.clone().sub(shoulder);
     const far = Math.min(span.length(), 0.6);
@@ -489,13 +492,13 @@ function livePrisoner(dt, s, less) {
     between(upperArm, shoulder, elbow, 0.047);
     between(fore, elbow, to, 0.036);
     hand.position.copy(wrist);
-    hand.rotation.set(0.05, -side * (0.25 + n.fear * 0.1), 0);
-    fingers.forEach((f, i) => {
-      f.rotation.x = 0.1 + n.fear * 0.55 * live + (i % 2) * 0.05;
-      f.position.y = -n.fear * 0.008;
+    hand.rotation.set(0.05, -side * (0.25 + now.fear * 0.1), 0);
+    fingers.forEach((finger, i) => {
+      finger.rotation.x = 0.1 + now.fear * 0.55 * live + (i % 2) * 0.05;
+      finger.position.y = -now.fear * 0.008;
     });
   }
-  m.bar.position.copy(m.arms[0].hand.position).add(m.arms[1].hand.position).multiplyScalar(0.5);
-  m.bar.position.z -= 0.045;
-  m.bar.scale.x = 0.7;
+  sitter.bar.position.copy(sitter.arms[0].hand.position).add(sitter.arms[1].hand.position).multiplyScalar(0.5);
+  sitter.bar.position.z -= 0.045;
+  sitter.bar.scale.x = 0.7;
 }

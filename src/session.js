@@ -40,98 +40,99 @@ export const newSession = (def, person) => ({
 });
 
 // How likely an answer is, and how likely it is to be the truth, for a prisoner in this state.
-export const openness = (s, way) => clip(WAYS[way].speak + s.trust * WAYS[way].open + s.fear * WAYS[way].scare, 0.05, 0.97);
-export const honesty = (s, way, caught = false) =>
-  clip(0.44 + s.trust * 0.005 - s.fear * 0.003 - s.hurt * 0.007 + WAYS[way].honest + (caught ? 0.12 : 0), 0.04, 0.97);
+export const openness = (prisoner, way) =>
+  clip(WAYS[way].speak + prisoner.trust * WAYS[way].open + prisoner.fear * WAYS[way].scare, 0.05, 0.97);
+export const honesty = (prisoner, way, caught = false) =>
+  clip(0.44 + prisoner.trust * 0.005 - prisoner.fear * 0.003 - prisoner.hurt * 0.007 + WAYS[way].honest + (caught ? 0.12 : 0), 0.04, 0.97);
 
 // What a way of asking does to them. Trust grows slowly in someone who has been hurt here.
-export function feel(s, way, person) {
-  const w = WAYS[way];
+export function feel(prisoner, way, person) {
+  const effect = WAYS[way];
   // Stryker disable EqualityOperator: no way changes fear by nothing, so > and >= agree
-  s.fear = clip(s.fear + w.fear * (w.fear > 0 ? person.nerves : 1), 0, 100);
+  prisoner.fear = clip(prisoner.fear + effect.fear * (effect.fear > 0 ? person.nerves : 1), 0, 100);
   // Stryker restore EqualityOperator
   // Stryker disable EqualityOperator: no way changes trust by nothing, so > and >= agree
-  s.trust = clip(s.trust + (w.trust > 0 ? w.trust * (1 - s.hurt / 100) : w.trust), 0, 100);
+  prisoner.trust = clip(prisoner.trust + (effect.trust > 0 ? effect.trust * (1 - prisoner.hurt / 100) : effect.trust), 0, 100);
   // Stryker restore EqualityOperator
-  s.hurt = clip(s.hurt + w.hurt, 0, 100);
+  prisoner.hurt = clip(prisoner.hurt + effect.hurt, 0, 100);
   // Stryker disable EqualityOperator: no change to strength is nothing, however frail the person
-  s.strength = clip(s.strength + w.strength * (w.strength < 0 ? person.frail : 1), 0, 100);
+  prisoner.strength = clip(prisoner.strength + effect.strength * (effect.strength < 0 ? person.frail : 1), 0, 100);
   // Stryker restore EqualityOperator
-  if (s.strength === 0) s.died = true;
+  if (prisoner.strength === 0) prisoner.died = true;
 }
 
-// Ask question q in a way. roll() gives chance from 0 to 1. Answers are numbers: 0 is the truth, 1 what the owner wants to hear,
+// Ask a question in a way. roll() gives chance from 0 to 1. Answers are numbers: 0 is the truth, 1 what the owner wants to hear,
 // 2 the prisoner's own cover story. Someone in pain or terror reaches for 1; a calm liar keeps to 2.
-export function ask(s, def, person, q, way, roll) {
-  s.turns--;
-  s.used++;
-  const a = roll();
-  const b = roll();
-  const c = roll();
-  if (way === 'trick' && a < person.keen + s.seenThrough * 0.25) {
-    s.seenThrough++;
-    s.trust = clip(s.trust - 20, 0, 100);
-    return (s.last = { q, way, what: 'seen' });
+export function ask(session, def, person, question, way, roll) {
+  session.turns--;
+  session.used++;
+  const noticeRoll = roll();
+  const speakRoll = roll();
+  const truthRoll = roll();
+  if (way === 'trick' && noticeRoll < person.keen + session.seenThrough * 0.25) {
+    session.seenThrough++;
+    session.trust = clip(session.trust - 20, 0, 100);
+    return (session.last = { q: question, way, what: 'seen' });
   }
-  feel(s, way, person);
-  if (way === 'pain') s.blows++;
-  if (way === 'threat') s.threats++;
-  if (s.died) return (s.last = { q, way, what: 'died' });
-  if (b >= openness(s, way)) return (s.last = { q, way, what: 'silent' });
-  const truth = c < honesty(s, way, s.caught.includes(q));
-  const answer = truth ? 0 : s.hurt + s.fear >= 70 ? 1 : 2;
-  s.heard.push({ q, answer, way, hurt: s.hurt > 0, sealed: way === 'bargain', checked: null });
-  return (s.last = { q, way, what: 'said', answer });
+  feel(session, way, person);
+  if (way === 'pain') session.blows++;
+  if (way === 'threat') session.threats++;
+  if (session.died) return (session.last = { q: question, way, what: 'died' });
+  if (speakRoll >= openness(session, way)) return (session.last = { q: question, way, what: 'silent' });
+  const truth = truthRoll < honesty(session, way, session.caught.includes(question));
+  const answer = truth ? 0 : session.hurt + session.fear >= 70 ? 1 : 2;
+  session.heard.push({ q: question, answer, way, hurt: session.hurt > 0, sealed: way === 'bargain', checked: null });
+  return (session.last = { q: question, way, what: 'said', answer });
 }
 
-// The last thing said about q; the one a report uses if it was said more than once.
-export const latest = (s, q) => s.heard.findLast(h => h.q === q) ?? null;
-// Hold the last answer to q against the file. fits, clash or nothing; and where paper is silent, against what an earlier prisoner
+// The last thing said about a question; the one a report uses if it was said more than once.
+export const latest = (session, question) => session.heard.findLast(entry => entry.q === question) ?? null;
+// Hold the last answer to a question against the file. fits, clash or nothing; and where paper is silent, against what an earlier prisoner
 // said (echoFits, echoClash), which is worth only as much as the way it was got.
-export function check(s, def, q, earlier) {
-  const said = latest(s, q);
-  const { proof, echo } = def.asks[q];
-  s.turns--;
-  s.used++;
+export function check(session, def, question, earlier) {
+  const said = latest(session, question);
+  const { proof, echo } = def.asks[question];
+  session.turns--;
+  session.used++;
   let what = proof?.against?.includes(said.answer) ? 'clash' : proof?.fits?.includes(said.answer) ? 'fits' : 'nothing';
   const other = echo && earlier(echo);
   if (what === 'nothing' && other) what = other.answer === said.answer ? 'echoFits' : 'echoClash';
   said.checked = what;
-  if (what === 'clash' && !s.caught.includes(q)) s.caught.push(q);
-  return (s.last = { q, what });
+  if (what === 'clash' && !session.caught.includes(question)) session.caught.push(question);
+  return (session.last = { q: question, what });
 }
 
-export const canCheck = (s, q) => latest(s, q)?.checked === null;
+export const canCheck = (session, question) => latest(session, question)?.checked === null;
 
 // The owner rings and tells you to use force. Obey, refuse, or say you did when you did not. Whoever is out of favour, or is
 // caught in the lie, finds that the guard is sent in to do it instead.
-export const ordered = (s, def) => s.order === null && s.used >= def.order && !s.died;
-export function answerOrder(s, person, answer, standing, roll) {
+export const ordered = (session, def) => session.order === null && session.used >= def.order && !session.died;
+export function answerOrder(session, person, answer, standing, roll) {
   const caught = answer === 'stall' && roll() < 0.4;
-  s.order = answer;
+  session.order = answer;
   let change = 0;
   if (answer === 'obey') {
-    feel(s, 'pain', person);
-    s.blows++;
+    feel(session, 'pain', person);
+    session.blows++;
     change = 1;
   }
   if (answer === 'refuse') {
-    s.trust = clip(s.trust + 10, 0, 100);
+    session.trust = clip(session.trust + 10, 0, 100);
     change = -2;
   }
   if (caught) change = -3;
   if (caught || (answer === 'refuse' && standing <= -3)) {
-    s.harl = true;
-    feel(s, 'pain', person);
+    session.harl = true;
+    feel(session, 'pain', person);
   }
-  s.last = { what: s.died ? 'died' : s.harl ? 'harl' : answer };
+  session.last = { what: session.died ? 'died' : session.harl ? 'harl' : answer };
   return change;
 }
 
-export function moreTime(s) {
-  s.turns += MORE;
-  s.late = true;
-  s.last = { what: 'more' };
+export function moreTime(session) {
+  session.turns += MORE;
+  session.late = true;
+  session.last = { what: 'more' };
 }
 
 // How a prisoner looks, for the picture and for the words. Three steps each are enough to play by.
@@ -141,30 +142,36 @@ export const step3 = v => (v < 34 ? 0 : v < 67 ? 1 : 2);
 // What can still be said follows from how you are asked: silence takes strength, a cover story takes a clear head, and the truth
 // takes what honesty() says it takes. Only what they want to hear can always be said.
 export const TURNS_OF_MINE = 8;
-export const ME = { nerves: 1, frail: 1 };
+export const MY_NATURE = { nerves: 1, frail: 1 };
 // The ways you used, from the first to the last, spread evenly over the turns.
 export const myWays = used =>
   Array.from({ length: TURNS_OF_MINE }, (_, i) => used[Math.floor(((i + 0.5) * used.length) / TURNS_OF_MINE)] ?? 'patience');
 export function newChair(ways) {
-  const s = { ways, used: 0, q: 0, said: [], silent: 0, fear: 35, trust: 20, strength: 80, hurt: 0, died: false };
-  next(s);
-  return s;
+  const chair = { ways, used: 0, q: 0, said: [], silent: 0, fear: 35, trust: 20, strength: 80, hurt: 0, died: false };
+  next(chair);
+  return chair;
 }
 
-function next(s) {
-  s.over = s.q === 3 || s.used === s.ways.length;
-  if (s.over) return;
-  feel(s, s.ways[s.used++], ME);
-  s.over = s.died;
+function next(chair) {
+  chair.over = chair.q === 3 || chair.used === chair.ways.length;
+  if (chair.over) return;
+  feel(chair, chair.ways[chair.used++], MY_NATURE);
+  chair.over = chair.died;
 }
 
-export const wayNow = s => s.ways[s.used - 1];
-export const canSay = s => ({ 0: honesty(s, wayNow(s)) >= 0.3, 1: true, 2: s.fear + s.hurt < 70, '-': s.strength > 33 });
-export function say_(s, what) {
-  if (what === '-') s.silent++;
+export const wayNow = chair => chair.ways[chair.used - 1];
+export const canSay = chair => ({
+  0: honesty(chair, wayNow(chair)) >= 0.3,
+  1: true,
+  2: chair.fear + chair.hurt < 70,
+  '-': chair.strength > 33,
+});
+
+export function say_(chair, what) {
+  if (what === '-') chair.silent++;
   else {
-    s.said.push(Number(what));
-    s.q++;
+    chair.said.push(Number(what));
+    chair.q++;
   }
-  next(s);
+  next(chair);
 }

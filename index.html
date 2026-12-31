@@ -7207,98 +7207,99 @@ const newSession = (def, person) => ({
 });
 
 // How likely an answer is, and how likely it is to be the truth, for a prisoner in this state.
-const openness = (s, way) => clip(WAYS[way].speak + s.trust * WAYS[way].open + s.fear * WAYS[way].scare, 0.05, 0.97);
-const honesty = (s, way, caught = false) =>
-  clip(0.44 + s.trust * 0.005 - s.fear * 0.003 - s.hurt * 0.007 + WAYS[way].honest + (caught ? 0.12 : 0), 0.04, 0.97);
+const openness = (prisoner, way) =>
+  clip(WAYS[way].speak + prisoner.trust * WAYS[way].open + prisoner.fear * WAYS[way].scare, 0.05, 0.97);
+const honesty = (prisoner, way, caught = false) =>
+  clip(0.44 + prisoner.trust * 0.005 - prisoner.fear * 0.003 - prisoner.hurt * 0.007 + WAYS[way].honest + (caught ? 0.12 : 0), 0.04, 0.97);
 
 // What a way of asking does to them. Trust grows slowly in someone who has been hurt here.
-function feel(s, way, person) {
-  const w = WAYS[way];
+function feel(prisoner, way, person) {
+  const effect = WAYS[way];
   // Stryker disable EqualityOperator: no way changes fear by nothing, so > and >= agree
-  s.fear = clip(s.fear + w.fear * (w.fear > 0 ? person.nerves : 1), 0, 100);
+  prisoner.fear = clip(prisoner.fear + effect.fear * (effect.fear > 0 ? person.nerves : 1), 0, 100);
   // Stryker restore EqualityOperator
   // Stryker disable EqualityOperator: no way changes trust by nothing, so > and >= agree
-  s.trust = clip(s.trust + (w.trust > 0 ? w.trust * (1 - s.hurt / 100) : w.trust), 0, 100);
+  prisoner.trust = clip(prisoner.trust + (effect.trust > 0 ? effect.trust * (1 - prisoner.hurt / 100) : effect.trust), 0, 100);
   // Stryker restore EqualityOperator
-  s.hurt = clip(s.hurt + w.hurt, 0, 100);
+  prisoner.hurt = clip(prisoner.hurt + effect.hurt, 0, 100);
   // Stryker disable EqualityOperator: no change to strength is nothing, however frail the person
-  s.strength = clip(s.strength + w.strength * (w.strength < 0 ? person.frail : 1), 0, 100);
+  prisoner.strength = clip(prisoner.strength + effect.strength * (effect.strength < 0 ? person.frail : 1), 0, 100);
   // Stryker restore EqualityOperator
-  if (s.strength === 0) s.died = true;
+  if (prisoner.strength === 0) prisoner.died = true;
 }
 
-// Ask question q in a way. roll() gives chance from 0 to 1. Answers are numbers: 0 is the truth, 1 what the owner wants to hear,
+// Ask a question in a way. roll() gives chance from 0 to 1. Answers are numbers: 0 is the truth, 1 what the owner wants to hear,
 // 2 the prisoner's own cover story. Someone in pain or terror reaches for 1; a calm liar keeps to 2.
-function ask(s, def, person, q, way, roll) {
-  s.turns--;
-  s.used++;
-  const a = roll();
-  const b = roll();
-  const c = roll();
-  if (way === 'trick' && a < person.keen + s.seenThrough * 0.25) {
-    s.seenThrough++;
-    s.trust = clip(s.trust - 20, 0, 100);
-    return (s.last = { q, way, what: 'seen' });
+function ask(session, def, person, question, way, roll) {
+  session.turns--;
+  session.used++;
+  const noticeRoll = roll();
+  const speakRoll = roll();
+  const truthRoll = roll();
+  if (way === 'trick' && noticeRoll < person.keen + session.seenThrough * 0.25) {
+    session.seenThrough++;
+    session.trust = clip(session.trust - 20, 0, 100);
+    return (session.last = { q: question, way, what: 'seen' });
   }
-  feel(s, way, person);
-  if (way === 'pain') s.blows++;
-  if (way === 'threat') s.threats++;
-  if (s.died) return (s.last = { q, way, what: 'died' });
-  if (b >= openness(s, way)) return (s.last = { q, way, what: 'silent' });
-  const truth = c < honesty(s, way, s.caught.includes(q));
-  const answer = truth ? 0 : s.hurt + s.fear >= 70 ? 1 : 2;
-  s.heard.push({ q, answer, way, hurt: s.hurt > 0, sealed: way === 'bargain', checked: null });
-  return (s.last = { q, way, what: 'said', answer });
+  feel(session, way, person);
+  if (way === 'pain') session.blows++;
+  if (way === 'threat') session.threats++;
+  if (session.died) return (session.last = { q: question, way, what: 'died' });
+  if (speakRoll >= openness(session, way)) return (session.last = { q: question, way, what: 'silent' });
+  const truth = truthRoll < honesty(session, way, session.caught.includes(question));
+  const answer = truth ? 0 : session.hurt + session.fear >= 70 ? 1 : 2;
+  session.heard.push({ q: question, answer, way, hurt: session.hurt > 0, sealed: way === 'bargain', checked: null });
+  return (session.last = { q: question, way, what: 'said', answer });
 }
 
-// The last thing said about q; the one a report uses if it was said more than once.
-const latest = (s, q) => s.heard.findLast(h => h.q === q) ?? null;
-// Hold the last answer to q against the file. fits, clash or nothing; and where paper is silent, against what an earlier prisoner
+// The last thing said about a question; the one a report uses if it was said more than once.
+const latest = (session, question) => session.heard.findLast(entry => entry.q === question) ?? null;
+// Hold the last answer to a question against the file. fits, clash or nothing; and where paper is silent, against what an earlier prisoner
 // said (echoFits, echoClash), which is worth only as much as the way it was got.
-function check(s, def, q, earlier) {
-  const said = latest(s, q);
-  const { proof, echo } = def.asks[q];
-  s.turns--;
-  s.used++;
+function check(session, def, question, earlier) {
+  const said = latest(session, question);
+  const { proof, echo } = def.asks[question];
+  session.turns--;
+  session.used++;
   let what = proof?.against?.includes(said.answer) ? 'clash' : proof?.fits?.includes(said.answer) ? 'fits' : 'nothing';
   const other = echo && earlier(echo);
   if (what === 'nothing' && other) what = other.answer === said.answer ? 'echoFits' : 'echoClash';
   said.checked = what;
-  if (what === 'clash' && !s.caught.includes(q)) s.caught.push(q);
-  return (s.last = { q, what });
+  if (what === 'clash' && !session.caught.includes(question)) session.caught.push(question);
+  return (session.last = { q: question, what });
 }
 
-const canCheck = (s, q) => latest(s, q)?.checked === null;
+const canCheck = (session, question) => latest(session, question)?.checked === null;
 
 // The owner rings and tells you to use force. Obey, refuse, or say you did when you did not. Whoever is out of favour, or is
 // caught in the lie, finds that the guard is sent in to do it instead.
-const ordered = (s, def) => s.order === null && s.used >= def.order && !s.died;
-function answerOrder(s, person, answer, standing, roll) {
+const ordered = (session, def) => session.order === null && session.used >= def.order && !session.died;
+function answerOrder(session, person, answer, standing, roll) {
   const caught = answer === 'stall' && roll() < 0.4;
-  s.order = answer;
+  session.order = answer;
   let change = 0;
   if (answer === 'obey') {
-    feel(s, 'pain', person);
-    s.blows++;
+    feel(session, 'pain', person);
+    session.blows++;
     change = 1;
   }
   if (answer === 'refuse') {
-    s.trust = clip(s.trust + 10, 0, 100);
+    session.trust = clip(session.trust + 10, 0, 100);
     change = -2;
   }
   if (caught) change = -3;
   if (caught || (answer === 'refuse' && standing <= -3)) {
-    s.harl = true;
-    feel(s, 'pain', person);
+    session.harl = true;
+    feel(session, 'pain', person);
   }
-  s.last = { what: s.died ? 'died' : s.harl ? 'harl' : answer };
+  session.last = { what: session.died ? 'died' : session.harl ? 'harl' : answer };
   return change;
 }
 
-function moreTime(s) {
-  s.turns += MORE;
-  s.late = true;
-  s.last = { what: 'more' };
+function moreTime(session) {
+  session.turns += MORE;
+  session.late = true;
+  session.last = { what: 'more' };
 }
 
 // How a prisoner looks, for the picture and for the words. Three steps each are enough to play by.
@@ -7308,32 +7309,38 @@ const step3 = v => (v < 34 ? 0 : v < 67 ? 1 : 2);
 // What can still be said follows from how you are asked: silence takes strength, a cover story takes a clear head, and the truth
 // takes what honesty() says it takes. Only what they want to hear can always be said.
 const TURNS_OF_MINE = 8;
-const ME = { nerves: 1, frail: 1 };
+const MY_NATURE = { nerves: 1, frail: 1 };
 // The ways you used, from the first to the last, spread evenly over the turns.
 const myWays = used =>
   Array.from({ length: TURNS_OF_MINE }, (_, i) => used[Math.floor(((i + 0.5) * used.length) / TURNS_OF_MINE)] ?? 'patience');
 function newChair(ways) {
-  const s = { ways, used: 0, q: 0, said: [], silent: 0, fear: 35, trust: 20, strength: 80, hurt: 0, died: false };
-  next(s);
-  return s;
+  const chair = { ways, used: 0, q: 0, said: [], silent: 0, fear: 35, trust: 20, strength: 80, hurt: 0, died: false };
+  next(chair);
+  return chair;
 }
 
-function next(s) {
-  s.over = s.q === 3 || s.used === s.ways.length;
-  if (s.over) return;
-  feel(s, s.ways[s.used++], ME);
-  s.over = s.died;
+function next(chair) {
+  chair.over = chair.q === 3 || chair.used === chair.ways.length;
+  if (chair.over) return;
+  feel(chair, chair.ways[chair.used++], MY_NATURE);
+  chair.over = chair.died;
 }
 
-const wayNow = s => s.ways[s.used - 1];
-const canSay = s => ({ 0: honesty(s, wayNow(s)) >= 0.3, 1: true, 2: s.fear + s.hurt < 70, '-': s.strength > 33 });
-function say_(s, what) {
-  if (what === '-') s.silent++;
+const wayNow = chair => chair.ways[chair.used - 1];
+const canSay = chair => ({
+  0: honesty(chair, wayNow(chair)) >= 0.3,
+  1: true,
+  2: chair.fear + chair.hurt < 70,
+  '-': chair.strength > 33,
+});
+
+function say_(chair, what) {
+  if (what === '-') chair.silent++;
   else {
-    s.said.push(Number(what));
-    s.q++;
+    chair.said.push(Number(what));
+    chair.q++;
   }
-  next(s);
+  next(chair);
 }
 // Shift Work: owners, people, cases and chapters as data, and the story as a chain of moves. The words are in words.js, under
 // keys made from the ids here: q_<case>_<question>, a_..._<answer>, c_... (what came of signing it), f_... (the paper in the file).
@@ -7524,20 +7531,20 @@ const CASES = {
   },
 };
 
-const chapterOf = t => CHAPTERS.find(c => c.id === t.chapter);
-const casesOf = t => chapterOf(t).acts.flatMap(a => a.cases);
-const caseOf = t => CASES[casesOf(t)[t.at]];
-const personOf = t => PEOPLE[caseOf(t).who];
-const actOf = t => chapterOf(t).acts.findIndex(a => a.cases.includes(caseOf(t).id));
-const actNow = t => chapterOf(t).acts[actOf(t)];
-const actFiles = (t, act = actOf(t)) => t.files.filter(f => chapterOf(t).acts[act].cases.includes(f.id));
+const chapterOf = tale => CHAPTERS.find(c => c.id === tale.chapter);
+const casesOf = tale => chapterOf(tale).acts.flatMap(a => a.cases);
+const caseOf = tale => CASES[casesOf(tale)[tale.at]];
+const personOf = tale => PEOPLE[caseOf(tale).who];
+const actOf = tale => chapterOf(tale).acts.findIndex(a => a.cases.includes(caseOf(tale).id));
+const actNow = tale => chapterOf(tale).acts[actOf(tale)];
+const actFiles = (tale, act = actOf(tale)) => tale.files.filter(file => chapterOf(tale).acts[act].cases.includes(file.id));
 // What someone you met before thinks of you: fair, hurt, broken or dead. And how many turns a case has because of that.
-const memoryOf = (t, who) => t.files.find(f => f.who === who)?.memory;
-const turnsOf = t => caseOf(t).turns + ({ fair: 1, hurt: -1 }[memoryOf(t, caseOf(t).back)] ?? 0);
+const memoryOf = (tale, who) => tale.files.find(file => file.who === who)?.memory;
+const turnsOf = tale => caseOf(tale).turns + ({ fair: 1, hurt: -1 }[memoryOf(tale, caseOf(tale).back)] ?? 0);
 // You hurt someone the owner had told you to spare, and not because the owner rang.
-const disobeyed = (def, s) => !!def.spare && s.blows > 0 && s.order !== 'obey';
+const disobeyed = (def, session) => !!def.spare && session.blows > 0 && session.order !== 'obey';
 // Whether anyone was harmed by something untrue that you signed.
-const lied = t => t.files.some(f => f.report.some((a, q) => a > 0 && CASES[f.id].asks[q].hit[a] > 0));
+const lied = tale => tale.files.some(file => file.report.some((a, question) => a > 0 && CASES[file.id].asks[question].hit[a] > 0));
 
 // phase: brief (the demand), room (the session), report (what to sign), after (what came of it), night (what to do with the files), dawn (the next owner), chair (you are asked), end.
 const newTale = (seed, chapter = 'base') => ({
@@ -7556,167 +7563,173 @@ const newTale = (seed, chapter = 'base') => ({
   end: null,
 });
 
-function roll(t) {
-  t.luck = (t.luck + 0x6d2b79f5) >>> 0;
-  let v = Math.imul(t.luck ^ (t.luck >>> 15), t.luck | 1);
+function roll(tale) {
+  tale.luck = (tale.luck + 0x6d2b79f5) >>> 0;
+  let v = Math.imul(tale.luck ^ (tale.luck >>> 15), tale.luck | 1);
   v ^= v + Math.imul(v ^ (v >>> 7), v | 61);
   return ((v ^ (v >>> 14)) >>> 0) / 4294967296;
 }
 
 // What an earlier prisoner said about something, as it stands in the file.
 const earlier =
-  t =>
+  tale =>
   ({ id, q }) => {
-    const f = t.files.find(file => file.id === id);
-    return f ? (f.heard.findLast(h => h.q === q) ?? null) : null;
+    const found = tale.files.find(file => file.id === id);
+    return found ? (found.heard.findLast(entry => entry.q === q) ?? null) : null;
   };
 
 // Every move that is possible now. A move is a short text, so that a story can be saved as a list of them.
-function moves(t) {
-  const s = t.session;
-  if (['brief', 'after', 'dawn'].includes(t.phase)) return ['go'];
-  if (t.phase === 'night') return actNow(t).ends;
-  if (t.phase === 'chair') {
-    const can = canSay(t.chair);
+function moves(tale) {
+  const session = tale.session;
+  if (['brief', 'after', 'dawn'].includes(tale.phase)) return ['go'];
+  if (tale.phase === 'night') return actNow(tale).ends;
+  if (tale.phase === 'chair') {
+    const can = canSay(tale.chair);
     return ['0', '1', '2', '-'].filter(k => can[k]).map(k => `say:${k}`);
   }
-  if (t.phase === 'end') return [];
-  if (t.phase === 'report')
+  if (tale.phase === 'end') return [];
+  if (tale.phase === 'report')
     return [
-      ...caseOf(t).asks.flatMap((_, q) =>
-        [...new Set(s.heard.filter(h => h.q === q).map(h => h.answer))].map(a => `write:${q}:${a}`).concat(`write:${q}:-`),
+      ...caseOf(tale).asks.flatMap((_, question) =>
+        [...new Set(session.heard.filter(h => h.q === question).map(h => h.answer))]
+          .map(a => `write:${question}:${a}`)
+          .concat(`write:${question}:-`),
       ),
       'sign',
     ];
-  if (s.died) return ['close'];
-  if (ordered(s, caseOf(t))) return ['order:obey', 'order:refuse', 'order:stall'];
-  if (s.turns === 0) return s.late ? ['close'] : ['more', 'close'];
+  if (session.died) return ['close'];
+  if (ordered(session, caseOf(tale))) return ['order:obey', 'order:refuse', 'order:stall'];
+  if (session.turns === 0) return session.late ? ['close'] : ['more', 'close'];
   return [
-    ...caseOf(t).asks.flatMap((_, q) => [...WAY_NAMES.map(way => `ask:${q}:${way}`), ...(canCheck(s, q) ? [`check:${q}`] : [])]),
+    ...caseOf(tale).asks.flatMap((_, question) => [
+      ...WAY_NAMES.map(way => `ask:${question}:${way}`),
+      ...(canCheck(session, question) ? [`check:${question}`] : []),
+    ]),
     'close',
   ];
 }
 
-function move(t, text) {
-  if (!moves(t).includes(text)) throw Error(`not possible now: ${text}`);
-  t.moves.push(text);
+function move(tale, text) {
+  if (!moves(tale).includes(text)) throw Error(`not possible now: ${text}`);
+  tale.moves.push(text);
   const [what, a, b] = text.split(':');
-  const q = Number(a);
-  const def = caseOf(t);
-  const s = t.session;
-  const luck = () => roll(t);
+  const question = Number(a);
+  const def = caseOf(tale);
+  const session = tale.session;
+  const luck = () => roll(tale);
   if (what === 'go') {
-    if (t.phase === 'brief') {
-      t.session = newSession({ ...def, turns: turnsOf(t) }, personOf(t));
-      t.phase = 'room';
-    } else if (t.phase === 'after' && actNow(t).cases.at(-1) === def.id) t.phase = 'night';
+    if (tale.phase === 'brief') {
+      tale.session = newSession({ ...def, turns: turnsOf(tale) }, personOf(tale));
+      tale.phase = 'room';
+    } else if (tale.phase === 'after' && actNow(tale).cases.at(-1) === def.id) tale.phase = 'night';
     // The next owner has read what the last one thought of you, and thinks the opposite.
-    else if (t.at + 1 === casesOf(t).length) {
-      t.phase = 'chair';
-      t.chair = newChair(myWays(waysOf(t)));
+    else if (tale.at + 1 === casesOf(tale).length) {
+      tale.phase = 'chair';
+      tale.chair = newChair(myWays(waysOf(tale)));
     } else {
-      if (t.phase === 'dawn') t.standing = 1 - favour(t);
-      t.at++;
-      t.phase = 'brief';
+      if (tale.phase === 'dawn') tale.standing = 1 - favour(tale);
+      tale.at++;
+      tale.phase = 'brief';
     }
   }
-  if (what === 'ask') ask(s, def, personOf(t), q, b, luck);
-  if (what === 'check') check(s, def, q, earlier(t));
-  if (what === 'order') t.standing += answerOrder(s, personOf(t), a, t.standing, luck);
+  if (what === 'ask') ask(session, def, personOf(tale), question, b, luck);
+  if (what === 'check') check(session, def, question, earlier(tale));
+  if (what === 'order') tale.standing += answerOrder(session, personOf(tale), a, tale.standing, luck);
   if (what === 'more') {
-    moreTime(s);
-    t.standing--;
+    moreTime(session);
+    tale.standing--;
   }
   // Until you change it, the report holds the last thing said, whatever it is worth.
   if (what === 'close') {
-    t.report = def.asks.map((_, n) => latest(s, n)?.answer ?? null);
-    t.phase = 'report';
+    tale.report = def.asks.map((_, n) => latest(session, n)?.answer ?? null);
+    tale.phase = 'report';
   }
-  if (what === 'write') t.report[q] = b === '-' ? null : Number(b);
-  if (what === 'sign') sign(t, def, s);
-  if (t.phase === 'night' && what !== 'go') {
-    t.ends.push(what);
-    t.phase = 'dawn';
+  if (what === 'write') tale.report[question] = b === '-' ? null : Number(b);
+  if (what === 'sign') sign(tale, def, session);
+  if (tale.phase === 'night' && what !== 'go') {
+    tale.ends.push(what);
+    tale.phase = 'dawn';
   }
   if (what === 'say') {
-    say_(t.chair, a);
-    if (t.chair.over) {
-      t.phase = 'end';
-      t.end = endingOf(t);
+    say_(tale.chair, a);
+    if (tale.chair.over) {
+      tale.phase = 'end';
+      tale.end = endingOf(tale);
     }
   }
-  return s?.last;
+  return session?.last;
 }
 
 // The owner likes to hear what it wants, true or not. It likes an empty line least.
-function sign(t, def, s) {
-  const broke = s.heard.some(h => h.sealed && h.answer === t.report[h.q]);
-  const doomed = !s.died && def.asks.some((x, q) => x.dooms === t.report[q]);
-  for (const answer of t.report) t.standing += answer === 1 ? 1 : answer === null ? -1 : 0;
-  if (s.died) t.standing--;
+function sign(tale, def, session) {
+  const broke = session.heard.some(entry => entry.sealed && entry.answer === tale.report[entry.q]);
+  const doomed = !session.died && def.asks.some((x, question) => x.dooms === tale.report[question]);
+  for (const answer of tale.report) tale.standing += answer === 1 ? 1 : answer === null ? -1 : 0;
+  if (session.died) tale.standing--;
   // The movement wants to be unlike the Bureau, and people sit on the benches and see.
-  if (def.owner === 'water' && s.blows) t.standing -= 2;
-  if (disobeyed(def, s)) t.standing -= 3;
-  t.files.push({
+  if (def.owner === 'water' && session.blows) tale.standing -= 2;
+  if (disobeyed(def, session)) tale.standing -= 3;
+  tale.files.push({
     id: def.id,
     who: def.who,
-    heard: s.heard,
-    report: [...t.report],
-    used: s.used,
-    late: s.late,
-    standing: t.standing,
-    blows: s.blows,
-    threats: s.threats,
-    order: s.order,
-    harl: s.harl,
-    died: s.died,
+    heard: session.heard,
+    report: [...tale.report],
+    used: session.used,
+    late: session.late,
+    standing: tale.standing,
+    blows: session.blows,
+    threats: session.threats,
+    order: session.order,
+    harl: session.harl,
+    died: session.died,
     doomed,
     broke,
-    hit: def.asks.reduce((sum, x, q) => sum + (s.died && x.dooms !== undefined ? 0 : (x.hit[t.report[q]] ?? 0)), 0),
-    memory: s.died || doomed ? 'dead' : s.blows || s.threats > 1 ? 'hurt' : broke ? 'broken' : 'fair',
+    hit: def.asks.reduce((sum, x, question) => sum + (session.died && x.dooms !== undefined ? 0 : (x.hit[tale.report[question]] ?? 0)), 0),
+    memory: session.died || doomed ? 'dead' : session.blows || session.threats > 1 ? 'hurt' : broke ? 'broken' : 'fair',
   });
-  t.phase = 'after';
+  tale.phase = 'after';
 }
 
 // ---- The last chapter ---------------------------------------------------------------------------------------------------------
 // Every way you ever asked in, in order. A beating the owner ordered was yours as well.
-const waysOf = t => t.moves.flatMap(m => (m.startsWith('ask:') ? [m.split(':')[2]] : m === 'order:obey' ? ['pain'] : []));
+const waysOf = tale => tale.moves.flatMap(m => (m.startsWith('ask:') ? [m.split(':')[2]] : m === 'order:obey' ? ['pain'] : []));
 // Who would open that door for you: the first of these who lives, and to whom you were fair.
 const OPENERS = ['wyn', 'casp', 'nell', 'ilen', 'sela', 'oda', 'teya'];
-const openerOf = t => OPENERS.find(who => memoryOf(t, who) === 'fair') ?? null;
-const askerOf = t => (memoryOf(t, 'wyn') === 'dead' ? 'stranger' : 'wyn');
+const openerOf = tale => OPENERS.find(who => memoryOf(tale, who) === 'fair') ?? null;
+const askerOf = tale => (memoryOf(tale, 'wyn') === 'dead' ? 'stranger' : 'wyn');
 // Whether you ever heard the truth about the fire. Nobody can tell what they never found out.
-const knowsFire = t => t.files.some(f => ['director', 'sister'].includes(f.id) && f.heard.some(h => h.q === 0 && h.answer === 0));
+const knowsFire = tale =>
+  tale.files.some(file => ['director', 'sister'].includes(file.id) && file.heard.some(entry => entry.q === 0 && entry.answer === 0));
 // Where the files are: kept, given away, or all burned.
-const filesAre = t => ['keep', 'give'].find(e => t.ends.includes(e)) ?? 'burn';
-const signedTrue = t => {
-  const all = t.files.flatMap(f => f.report);
+const filesAre = tale => ['keep', 'give'].find(e => tale.ends.includes(e)) ?? 'burn';
+const signedTrue = tale => {
+  const all = tale.files.flatMap(file => file.report);
   return all.filter(a => a === 0).length / all.length;
 };
 
 // What your three answers did: the files found, a friend named, a street full of people named.
-const told = t => {
-  const [, files, friend] = t.chair.said;
-  return { files: files === 0 && filesAre(t) === 'keep', friend: friend === 0 ? openerOf(t) : null, many: friend === 1 };
+const told = tale => {
+  const [, files, friend] = tale.chair.said;
+  return { files: files === 0 && filesAre(tale) === 'keep', friend: friend === 0 ? openerOf(tale) : null, many: friend === 1 };
 };
 
 const ENDINGS = ['kept', 'record', 'door', 'nobody', 'chair'];
-function endingOf(t) {
-  const { said, died } = t.chair;
-  const gave = told(t);
-  const left = !gave.files && filesAre(t) !== 'burn';
+function endingOf(tale) {
+  const { said, died } = tale.chair;
+  const gave = told(tale);
+  const left = !gave.files && filesAre(tale) !== 'burn';
   if (died) return 'chair';
-  if (favour(t) === 2 && said.filter(a => a === 1).length > 1) return 'kept';
-  if (said[0] === 0 && knowsFire(t) && left && signedTrue(t) >= 0.6) return 'record';
-  if (openerOf(t) && !gave.friend) return 'door';
+  if (favour(tale) === 2 && said.filter(a => a === 1).length > 1) return 'kept';
+  if (said[0] === 0 && knowsFire(tale) && left && signedTrue(tale) >= 0.6) return 'record';
+  if (openerOf(tale) && !gave.friend) return 'door';
   return left ? 'chair' : 'nobody';
 }
 
 // 0: they are angry with you, 1: they are watching, 2: they are pleased.
-const favour = t => (t.standing <= -3 ? 0 : t.standing < 3 ? 1 : 2);
+const favour = tale => (tale.standing <= -3 ? 0 : tale.standing < 3 ? 1 : 2);
 
 // Saved games. A save that does not hold up when it is played again is thrown away.
-const keep = t => ({ v: 1, chapter: t.chapter, seed: t.seed, moves: t.moves });
+const keep = tale => ({ v: 1, chapter: tale.chapter, seed: tale.seed, moves: tale.moves });
 function restore(raw) {
   try {
     if (raw.v !== 1) return null;
@@ -7730,28 +7743,32 @@ function restore(raw) {
 
 // A finished story, in a form that a later chapter can read without knowing these rules: what was said and how it was got,
 // what you signed, and what became of each person.
-const record = t => ({
+const record = tale => ({
   v: 1,
-  chapter: t.chapter,
-  seed: t.seed,
-  moves: t.moves,
-  ends: t.ends,
-  end: t.end,
-  said: t.chair.said,
-  told: told(t),
-  standing: t.standing,
-  files: t.files.map(f => ({ ...f, asks: CASES[f.id].asks.map(x => x.id), heard: f.heard.map(h => ({ ...h, true: h.answer === 0 })) })),
+  chapter: tale.chapter,
+  seed: tale.seed,
+  moves: tale.moves,
+  ends: tale.ends,
+  end: tale.end,
+  said: tale.chair.said,
+  told: told(tale),
+  standing: tale.standing,
+  files: tale.files.map(file => ({
+    ...file,
+    asks: CASES[file.id].asks.map(x => x.id),
+    heard: file.heard.map(entry => ({ ...entry, true: entry.answer === 0 })),
+  })),
 });
 
 // The numbers in the last account.
 function tally({ files }) {
-  const said = files.flatMap(f => f.heard);
-  const rough = said.filter(h => h.way === 'pain' || h.way === 'threat');
-  const calm = said.filter(h => h.way !== 'pain' && h.way !== 'threat');
-  const right = list => list.filter(h => h.answer === 0).length;
+  const said = files.flatMap(file => file.heard);
+  const rough = said.filter(entry => entry.way === 'pain' || entry.way === 'threat');
+  const calm = said.filter(entry => entry.way !== 'pain' && entry.way !== 'threat');
+  const right = list => list.filter(entry => entry.answer === 0).length;
   return {
-    hit: files.reduce((sum, f) => sum + f.hit, 0),
-    dead: files.filter(f => f.memory === 'dead').length,
+    hit: files.reduce((sum, file) => sum + file.hit, 0),
+    dead: files.filter(file => file.memory === 'dead').length,
     rough: rough.length,
     roughTrue: right(rough),
     calm: calm.length,
@@ -8015,52 +8032,55 @@ let cup;
 let folder;
 let spots_ = [];
 const plaster = (w, h, base, low) =>
-  drawn(w, h, (c, a, b) => {
-    c.fillStyle = `#${base.getHexString()}`;
-    c.fillRect(0, 0, a, b);
-    c.fillStyle = `#${low.getHexString()}`;
-    c.fillRect(0, b * 0.58, a, b * 0.42);
-    c.fillStyle = 'rgba(0,0,0,.35)';
-    c.fillRect(0, b * 0.575, a, 3);
+  drawn(w, h, (ink, wide, high) => {
+    ink.fillStyle = `#${base.getHexString()}`;
+    ink.fillRect(0, 0, wide, high);
+    ink.fillStyle = `#${low.getHexString()}`;
+    ink.fillRect(0, high * 0.58, wide, high * 0.42);
+    ink.fillStyle = 'rgba(0,0,0,.35)';
+    ink.fillRect(0, high * 0.575, wide, 3);
     let n = 7;
-    const r = () => (n = (n * 16807) % 2147483647) / 2147483647;
+    const chance = () => (n = (n * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < 90; i++) {
-      const x = r() * a;
-      const y = r() * b;
-      const s = 20 + r() * 90;
-      const g = c.createRadialGradient(x, y, 0, x, y, s);
-      g.addColorStop(0, r() < 0.6 ? 'rgba(0,0,0,.09)' : 'rgba(255,255,255,.05)');
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      c.fillStyle = g;
-      c.fillRect(x - s, y - s, s * 2, s * 2);
+      const x = chance() * wide;
+      const y = chance() * high;
+      const s = 20 + chance() * 90;
+      const blot = ink.createRadialGradient(x, y, 0, x, y, s);
+      blot.addColorStop(0, chance() < 0.6 ? 'rgba(0,0,0,.09)' : 'rgba(255,255,255,.05)');
+      blot.addColorStop(1, 'rgba(0,0,0,0)');
+      ink.fillStyle = blot;
+      ink.fillRect(x - s, y - s, s * 2, s * 2);
     }
-    c.strokeStyle = 'rgba(0,0,0,.28)';
+    ink.strokeStyle = 'rgba(0,0,0,.28)';
     for (let i = 0; i < 7; i++) {
-      let x = r() * a;
-      let y = r() * b * 0.5;
-      c.lineWidth = 1 + r();
-      c.beginPath();
-      c.moveTo(x, y);
-      for (let k = 0; k < 7; k++) c.lineTo((x += (r() - 0.5) * 34), (y += r() * 26));
-      c.stroke();
+      let x = chance() * wide;
+      let y = chance() * high * 0.5;
+      ink.lineWidth = 1 + chance();
+      ink.beginPath();
+      ink.moveTo(x, y);
+      for (let k = 0; k < 7; k++) ink.lineTo((x += (chance() - 0.5) * 34), (y += chance() * 26));
+      ink.stroke();
     }
   });
 function dressRoom(owner) {
   if (dressed === owner) return;
   dressed = owner;
   if (dressing) scene.remove(dressing);
-  const R = ROOMS[owner];
-  const g = (dressing = new THREE.Group());
-  const wood = matt(R.wood, 0.6);
-  const dark = matt(blend_(R.wood, '#000000', 0.5), 0.6);
+  const colours = ROOMS[owner];
+  const group = (dressing = new THREE.Group());
+  const wood = matt(colours.wood, 0.6);
+  const dark = matt(blend_(colours.wood, '#000000', 0.5), 0.6);
   const metal = matt(blend_(PALETTE.foreground, '#30343c', 0.65), 0.4, { metalness: 0.5 });
   const brass = matt('#a8803a', 0.35, { metalness: 0.6 });
   const wallAt = (w, x, z, turn) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 2.9), matt('#ffffff', 0.95, { map: plaster(1024, 620, R.wall, R.low) }));
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, 2.9),
+      matt('#ffffff', 0.95, { map: plaster(1024, 620, colours.wall, colours.low) }),
+    );
     m.position.set(x, 1.45, z);
     m.rotation.y = turn;
     m.receiveShadow = true;
-    g.add(m);
+    group.add(m);
   };
   wallAt(5.2, 0, -2.6, 0);
   wallAt(6.4, -2.6, 0.6, Math.PI / 2);
@@ -8068,30 +8088,30 @@ function dressRoom(owner) {
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(5.2, 6.4).rotateX(-Math.PI / 2),
     matt('#ffffff', 0.7, {
-      map: drawn(512, 640, (c, a, b) => {
+      map: drawn(512, 640, (ink, wide, high) => {
         for (let y = 0; y < 10; y++)
           for (let x = 0; x < 8; x++) {
-            c.fillStyle = `#${blend_(PALETTE.background, PALETTE.foreground, (x + y) % 2 ? 0.2 : 0.3)
+            ink.fillStyle = `#${blend_(PALETTE.background, PALETTE.foreground, (x + y) % 2 ? 0.2 : 0.3)
               .lerp(col('#000000'), DARK ? 0.35 : 0.25)
               .getHexString()}`;
-            c.fillRect((x * a) / 8, (y * b) / 10, a / 8 - 1, b / 10 - 1);
+            ink.fillRect((x * wide) / 8, (y * high) / 10, wide / 8 - 1, high / 10 - 1);
           }
       }),
     }),
   );
   floor.position.z = 0.6;
   floor.receiveShadow = true;
-  g.add(floor);
-  const roof = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 6.4).rotateX(Math.PI / 2), matt(R.wall));
+  group.add(floor);
+  const roof = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 6.4).rotateX(Math.PI / 2), matt(colours.wall));
   roof.position.set(0, 2.9, 0.6);
-  g.add(roof);
-  turned(g, metal, 0.95, 0.004, -0.9, 0.13, 0.012); // the drain
+  group.add(roof);
+  turned(group, metal, 0.95, 0.004, -0.9, 0.13, 0.012); // the drain
   // The door, with a small window to the corridor.
-  block(g, dark, -1.55, 1.05, -2.57, 1.02, 2.14, 0.06);
-  block(g, wood, -1.55, 1.04, -2.54, 0.88, 2.04, 0.06);
+  block(group, dark, -1.55, 1.05, -2.57, 1.02, 2.14, 0.06);
+  block(group, wood, -1.55, 1.04, -2.54, 0.88, 2.04, 0.06);
   const pane = block(
-    g,
-    new THREE.MeshBasicMaterial({ color: blend_(R.lamp, PALETTE.background, 0.35) }),
+    group,
+    new THREE.MeshBasicMaterial({ color: blend_(colours.lamp, PALETTE.background, 0.35) }),
     -1.55,
     1.62,
     -2.5,
@@ -8101,197 +8121,197 @@ function dressRoom(owner) {
     false,
   );
   pane.castShadow = false;
-  for (const x of [-0.07, 0, 0.07]) block(g, dark, -1.55 + x, 1.62, -2.485, 0.012, 0.2, 0.012);
+  for (const x of [-0.07, 0, 0.07]) block(group, dark, -1.55 + x, 1.62, -2.485, 0.012, 0.2, 0.012);
   const knob = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 12), brass);
   knob.position.set(-1.2, 1, -2.47);
-  g.add(knob);
+  group.add(knob);
   // The table.
-  block(g, wood, 0, TOP - 0.025, 0, 1.7, 0.05, 0.86);
+  block(group, wood, 0, TOP - 0.025, 0, 1.7, 0.05, 0.86);
   for (const [x, z] of [
     [-0.78, -0.36],
     [0.78, -0.36],
     [-0.78, 0.36],
     [0.78, 0.36],
   ])
-    block(g, dark, x, 0.36, z, 0.06, 0.72, 0.06);
-  block(g, dark, 0, TOP - 0.1, -0.38, 1.56, 0.1, 0.03);
+    block(group, dark, x, 0.36, z, 0.06, 0.72, 0.06);
+  block(group, dark, 0, TOP - 0.1, -0.38, 1.56, 0.1, 0.03);
   if (owner === 'bureau') {
     const flag = new THREE.Mesh(
       new THREE.PlaneGeometry(0.8, 1.15),
       matt('#ffffff', 0.9, {
-        map: drawn(256, 368, (c, a, b) => {
-          c.fillStyle = R.flag;
-          c.fillRect(0, 0, a, b);
-          c.fillStyle = PALETTE.background;
-          c.fillRect(a * 0.36, 0, a * 0.28, b);
-          c.strokeStyle = R.flag;
-          c.lineWidth = 12;
-          c.beginPath();
-          c.arc(a / 2, b * 0.36, 22, 0, 7);
-          c.moveTo(a / 2, b * 0.36 + 22);
-          c.lineTo(a / 2, b * 0.68);
-          c.moveTo(a / 2, b * 0.62);
-          c.lineTo(a / 2 + 22, b * 0.62);
-          c.stroke();
+        map: drawn(256, 368, (ink, wide, high) => {
+          ink.fillStyle = colours.flag;
+          ink.fillRect(0, 0, wide, high);
+          ink.fillStyle = PALETTE.background;
+          ink.fillRect(wide * 0.36, 0, wide * 0.28, high);
+          ink.strokeStyle = colours.flag;
+          ink.lineWidth = 12;
+          ink.beginPath();
+          ink.arc(wide / 2, high * 0.36, 22, 0, 7);
+          ink.moveTo(wide / 2, high * 0.36 + 22);
+          ink.lineTo(wide / 2, high * 0.68);
+          ink.moveTo(wide / 2, high * 0.62);
+          ink.lineTo(wide / 2 + 22, high * 0.62);
+          ink.stroke();
         }),
       }),
     );
     flag.position.set(1.05, 1.75, -2.58);
     flag.receiveShadow = true;
-    g.add(flag);
-    block(g, brass, 1.05, 2.34, -2.55, 0.92, 0.025, 0.025);
+    group.add(flag);
+    block(group, brass, 1.05, 2.34, -2.55, 0.92, 0.025, 0.025);
     for (const [i, x] of [1.85, 2.3].entries()) {
-      block(g, metal, x, 0.62, -2.3, 0.42, 1.24, 0.5);
+      block(group, metal, x, 0.62, -2.3, 0.42, 1.24, 0.5);
       for (let k = 0; k < 4; k++) {
-        block(g, matt(blend_(PALETTE.foreground, '#30343c', 0.5)), x, 0.18 + k * 0.3, -2.04, 0.38, 0.27, 0.02);
-        block(g, brass, x, 0.2 + k * 0.3, -2.025, 0.1, 0.02, 0.02);
+        block(group, matt(blend_(PALETTE.foreground, '#30343c', 0.5)), x, 0.18 + k * 0.3, -2.04, 0.38, 0.27, 0.02);
+        block(group, brass, x, 0.2 + k * 0.3, -2.025, 0.1, 0.02, 0.02);
       }
     }
-    const clock = turned(g, metal, 0.05, 2.38, -2.55, 0.17, 0.05);
+    const clock = turned(group, metal, 0.05, 2.38, -2.55, 0.17, 0.05);
     clock.rotation.x = Math.PI / 2;
     const face = new THREE.Mesh(
       new THREE.CircleGeometry(0.145, 32),
       matt('#ffffff', 0.6, {
-        map: drawn(128, 128, (c, a) => {
-          c.fillStyle = '#e9e5da';
-          c.fillRect(0, 0, a, a);
-          c.strokeStyle = '#1c1c1c';
-          c.lineWidth = 4;
+        map: drawn(128, 128, (ink, wide) => {
+          ink.fillStyle = '#e9e5da';
+          ink.fillRect(0, 0, wide, wide);
+          ink.strokeStyle = '#1c1c1c';
+          ink.lineWidth = 4;
           for (let i = 0; i < 12; i++) {
             const t = (i * Math.PI) / 6;
-            c.beginPath();
-            c.moveTo(64 + Math.cos(t) * 48, 64 + Math.sin(t) * 48);
-            c.lineTo(64 + Math.cos(t) * 57, 64 + Math.sin(t) * 57);
-            c.stroke();
+            ink.beginPath();
+            ink.moveTo(64 + Math.cos(t) * 48, 64 + Math.sin(t) * 48);
+            ink.lineTo(64 + Math.cos(t) * 57, 64 + Math.sin(t) * 57);
+            ink.stroke();
           }
-          c.lineWidth = 6;
-          c.beginPath();
-          c.moveTo(64, 64);
-          c.lineTo(42, 40);
-          c.moveTo(64, 64);
-          c.lineTo(100, 52);
-          c.stroke();
+          ink.lineWidth = 6;
+          ink.beginPath();
+          ink.moveTo(64, 64);
+          ink.lineTo(42, 40);
+          ink.moveTo(64, 64);
+          ink.lineTo(100, 52);
+          ink.stroke();
         }),
       }),
     );
     face.position.set(0.05, 2.38, -2.52);
-    g.add(face);
+    group.add(face);
   }
   if (owner === 'water') {
     const cloth = new THREE.Mesh(
       new THREE.PlaneGeometry(1.7, 1.2),
       matt('#ffffff', 0.95, {
-        map: drawn(512, 362, (c, a, b) => {
-          c.fillStyle = `#${blend_(R.flag, '#0a1a24', 0.35).getHexString()}`;
-          c.fillRect(0, 0, a, b);
-          c.strokeStyle = PALETTE.background;
-          c.lineWidth = 16;
+        map: drawn(512, 362, (ink, wide, high) => {
+          ink.fillStyle = `#${blend_(colours.flag, '#0a1a24', 0.35).getHexString()}`;
+          ink.fillRect(0, 0, wide, high);
+          ink.strokeStyle = PALETTE.background;
+          ink.lineWidth = 16;
           for (const y of [0.62, 0.74, 0.86]) {
-            c.beginPath();
-            for (let x = -10; x < a + 20; x += 8) c.lineTo(x, b * y + Math.sin(x / 26) * 9);
-            c.stroke();
+            ink.beginPath();
+            for (let x = -10; x < wide + 20; x += 8) ink.lineTo(x, high * y + Math.sin(x / 26) * 9);
+            ink.stroke();
           }
-          c.fillStyle = PALETTE.yellow;
-          c.beginPath();
-          c.arc(a / 2, b * 0.32, 44, 0, 7);
-          c.fill();
-          c.fillRect(a / 2 - 26, b * 0.32 + 38, 52, 16);
+          ink.fillStyle = PALETTE.yellow;
+          ink.beginPath();
+          ink.arc(wide / 2, high * 0.32, 44, 0, 7);
+          ink.fill();
+          ink.fillRect(wide / 2 - 26, high * 0.32 + 38, 52, 16);
         }),
       }),
     );
     cloth.position.set(1.05, 1.72, -2.57);
     cloth.rotation.z = -0.03;
-    g.add(cloth);
+    group.add(cloth);
     // Where the Bureau's clock hung the paint is still clean, and little flags go across all of it.
-    const pale = new THREE.Mesh(new THREE.CircleGeometry(0.18, 32), matt(blend_(R.wall, PALETTE.foreground, 0.16)));
+    const pale = new THREE.Mesh(new THREE.CircleGeometry(0.18, 32), matt(blend_(colours.wall, PALETTE.foreground, 0.16)));
     pale.position.set(0.05, 2.38, -2.59);
-    g.add(pale);
-    turned(g, metal, 0.05, 2.38, -2.575, 0.008, 0.03).rotation.x = Math.PI / 2;
+    group.add(pale);
+    turned(group, metal, 0.05, 2.38, -2.575, 0.008, 0.03).rotation.x = Math.PI / 2;
     for (let i = 0; i < 13; i++) {
       const m = new THREE.Mesh(
         new THREE.CircleGeometry(0.1, 3, -Math.PI / 2),
-        matt([R.flag, PALETTE.yellow, PALETTE.foreground][i % 3], 0.95, { side: THREE.DoubleSide }),
+        matt([colours.flag, PALETTE.yellow, PALETTE.foreground][i % 3], 0.95, { side: THREE.DoubleSide }),
       );
       m.position.set(-2.4 + i * 0.4, 2.62 - Math.sin(((i % 6) / 6) * Math.PI) * 0.12, -2.55);
-      g.add(m);
+      group.add(m);
     }
-    block(g, wood, 1.6, 0.42, -2.2, 1.6, 0.05, 0.36);
-    for (const x of [0.95, 2.25]) block(g, dark, x, 0.2, -2.2, 0.06, 0.4, 0.3);
+    block(group, wood, 1.6, 0.42, -2.2, 1.6, 0.05, 0.36);
+    for (const x of [0.95, 2.25]) block(group, dark, x, 0.2, -2.2, 0.06, 0.4, 0.3);
     for (const [x, z] of [
       [-0.62, -0.24],
       [0.68, -0.28],
       [1.5, -2.2],
     ]) {
       const y = x === 1.5 ? 0.45 : TOP;
-      turned(g, matt('#efe6cf', 0.5), x, y + 0.06, z, 0.022, 0.12);
+      turned(group, matt('#efe6cf', 0.5), x, y + 0.06, z, 0.022, 0.12);
       const f = new THREE.Mesh(new THREE.SphereGeometry(0.013, 12, 10), new THREE.MeshBasicMaterial({ color: '#ffd37a' }));
       f.scale.y = 2;
       f.position.set(x, y + 0.145, z);
-      g.add(f);
+      group.add(f);
     }
   }
   if (owner === 'carrow') {
     const rug = new THREE.Mesh(
       new THREE.PlaneGeometry(3.6, 3).rotateX(-Math.PI / 2),
       matt('#ffffff', 1, {
-        map: drawn(512, 426, (c, a, b) => {
-          c.fillStyle = `#${blend_(PALETTE.red, '#1a0808', 0.6).getHexString()}`;
-          c.fillRect(0, 0, a, b);
-          c.strokeStyle = PALETTE.yellow;
-          c.lineWidth = 6;
-          c.strokeRect(18, 18, a - 36, b - 36);
-          c.lineWidth = 2;
-          c.strokeRect(34, 34, a - 68, b - 68);
+        map: drawn(512, 426, (ink, wide, high) => {
+          ink.fillStyle = `#${blend_(PALETTE.red, '#1a0808', 0.6).getHexString()}`;
+          ink.fillRect(0, 0, wide, high);
+          ink.strokeStyle = PALETTE.yellow;
+          ink.lineWidth = 6;
+          ink.strokeRect(18, 18, wide - 36, high - 36);
+          ink.lineWidth = 2;
+          ink.strokeRect(34, 34, wide - 68, high - 68);
           for (let i = 0; i < 9; i++)
             for (let j = 0; j < 7; j++) {
-              c.save();
-              c.translate(70 + i * 46, 60 + j * 50);
-              c.rotate(Math.PI / 4);
-              c.strokeRect(-9, -9, 18, 18);
-              c.restore();
+              ink.save();
+              ink.translate(70 + i * 46, 60 + j * 50);
+              ink.rotate(Math.PI / 4);
+              ink.strokeRect(-9, -9, 18, 18);
+              ink.restore();
             }
         }),
       }),
     );
     rug.position.set(0, 0.006, -0.6);
     rug.receiveShadow = true;
-    g.add(rug);
-    block(g, brass, 1.05, 1.72, -2.57, 1.02, 0.78, 0.05);
+    group.add(rug);
+    block(group, brass, 1.05, 1.72, -2.57, 1.02, 0.78, 0.05);
     const art = new THREE.Mesh(
       new THREE.PlaneGeometry(0.9, 0.66),
       matt('#ffffff', 0.5, {
-        map: drawn(256, 188, (c, a, b) => {
-          const s = c.createLinearGradient(0, 0, 0, b);
+        map: drawn(256, 188, (ink, wide, high) => {
+          const s = ink.createLinearGradient(0, 0, 0, high);
           s.addColorStop(0, '#3b4754');
           s.addColorStop(1, '#8a7b5c');
-          c.fillStyle = s;
-          c.fillRect(0, 0, a, b);
-          c.fillStyle = '#20241f';
-          c.beginPath();
-          c.moveTo(0, b);
-          c.lineTo(0, 120);
-          c.quadraticCurveTo(80, 84, 140, 126);
-          c.quadraticCurveTo(200, 100, a, 130);
-          c.lineTo(a, b);
-          c.fill();
+          ink.fillStyle = s;
+          ink.fillRect(0, 0, wide, high);
+          ink.fillStyle = '#20241f';
+          ink.beginPath();
+          ink.moveTo(0, high);
+          ink.lineTo(0, 120);
+          ink.quadraticCurveTo(80, 84, 140, 126);
+          ink.quadraticCurveTo(200, 100, wide, 130);
+          ink.lineTo(wide, high);
+          ink.fill();
         }),
       }),
     );
     art.position.set(1.05, 1.72, -2.54);
-    g.add(art);
+    group.add(art);
     // The pupil's chair by the wall, and a warm lamp over the drinks.
-    block(g, dark, -0.55, 0.45, -2.3, 0.42, 0.05, 0.4);
-    block(g, dark, -0.55, 0.78, -2.48, 0.42, 0.62, 0.04);
+    block(group, dark, -0.55, 0.45, -2.3, 0.42, 0.05, 0.4);
+    block(group, dark, -0.55, 0.78, -2.48, 0.42, 0.62, 0.04);
     for (const [x, z] of [
       [-0.73, -2.13],
       [-0.37, -2.13],
       [-0.73, -2.47],
       [-0.37, -2.47],
     ])
-      block(g, dark, x, 0.22, z, 0.035, 0.44, 0.035);
+      block(group, dark, x, 0.22, z, 0.035, 0.44, 0.035);
     const shade = turned(
-      g,
-      new THREE.MeshBasicMaterial({ color: blend_(R.lamp, PALETTE.background, 0.2) }),
+      group,
+      new THREE.MeshBasicMaterial({ color: blend_(colours.lamp, PALETTE.background, 0.2) }),
       2.05,
       1.62,
       -2.42,
@@ -8300,21 +8320,21 @@ function dressRoom(owner) {
       0.08,
     );
     shade.castShadow = false;
-    turned(g, brass, 2.05, 1.5, -2.42, 0.012, 0.12);
-    block(g, wood, 1.7, 0.4, -2.15, 0.9, 0.8, 0.45);
+    turned(group, brass, 2.05, 1.5, -2.42, 0.012, 0.12);
+    block(group, wood, 1.7, 0.4, -2.15, 0.9, 0.8, 0.45);
     for (const [x, h] of [
       [1.5, 0.26],
       [1.68, 0.2],
       [1.86, 0.3],
     ]) {
-      turned(g, matt(blend_(PALETTE.orange, '#3a1a08', 0.5), 0.15), x, 0.8 + h / 2, -2.12, 0.045, h, 0.03);
-      turned(g, brass, x, 0.8 + h + 0.03, -2.12, 0.014, 0.06);
+      turned(group, matt(blend_(PALETTE.orange, '#3a1a08', 0.5), 0.15), x, 0.8 + h / 2, -2.12, 0.045, h, 0.03);
+      turned(group, brass, x, 0.8 + h + 0.03, -2.12, 0.014, 0.06);
     }
   }
   if (folder) folder.visible = owner !== 'carrow'; // nothing is written down there
-  scene.add(g);
-  lamp.color.set(R.lamp);
-  bulb.color.set(R.lamp);
+  scene.add(group);
+  lamp.color.set(colours.lamp);
+  bulb.color.set(colours.lamp);
   lampShade.material.color.copy(blend_(owner === 'carrow' ? PALETTE.red : '#2f3a34', '#000000', 0.25));
   renderer.shadowMap.needsUpdate = true;
 }
@@ -8408,7 +8428,7 @@ function buildHands() {
   const cuff = matt('#d9d6cc', 0.8);
   hands = [];
   for (const side of [-1, 1]) {
-    const h = new THREE.Group();
+    const hand = new THREE.Group();
     const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.075, 1.1, 20).rotateX(Math.PI / 2), cloth);
     const edge = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.037, 0.03, 20).rotateX(Math.PI / 2), cuff);
     arm.position.z = 0.65;
@@ -8416,8 +8436,8 @@ function buildHands() {
     const palm = new THREE.Mesh(new THREE.SphereGeometry(0.05, 24, 18), skin);
     palm.scale.set(0.86, 0.42, 1.05);
     palm.position.z = 0.03;
-    h.add(arm, edge, palm);
-    h.userData.fingers = [];
+    hand.add(arm, edge, palm);
+    hand.userData.fingers = [];
     for (let i = 0; i < 5; i++) {
       const thumb = i === 4;
       const root = new THREE.Group();
@@ -8441,13 +8461,13 @@ function buildHands() {
         at = joint;
         if (k === 0) root.userData.joint = joint;
       }
-      h.add(root);
-      h.userData.fingers.push(root);
+      hand.add(root);
+      hand.userData.fingers.push(root);
     }
     for (const m of [arm, edge, palm]) m.castShadow = m.receiveShadow = true;
-    h.userData.side = side;
-    scene.add(h);
-    hands.push(h);
+    hand.userData.side = side;
+    scene.add(hand);
+    hands.push(hand);
   }
   hands.skin = skin;
   hands.clean = skin.color.clone();
@@ -8520,28 +8540,32 @@ function moveHands(dt, less) {
   const busy = act.t < SECONDS_;
   const blow = busy && act.way === 'pain';
   const k = busy && !blow && act.way ? Math.sin(Math.min(1, act.t / SECONDS_) * Math.PI) ** 0.6 : 0;
-  hands.forEach((h, i) => {
+  hands.forEach((hand, i) => {
     const rest = REST[i];
     const to = HANDS[act.way]?.[i] ?? rest;
-    const p = rest.map((v, n) => v + (to[n] - v) * k);
-    const f = h.userData.fingers;
+    const pose = rest.map((v, n) => v + (to[n] - v) * k);
+    const fingers = hand.userData.fingers;
     if (blow && i === 1 && !less) {
       const t = (act.t % 0.6) / 0.6;
       const out = act.t < 1.2 ? (t < 0.35 ? (-0.25 * t) / 0.35 : t < 0.5 ? -0.25 + (1.25 * (t - 0.35)) / 0.15 : 1 - (t - 0.5) / 0.5) : 0;
-      p[0] = 0.36 - 0.24 * out;
-      p[1] = 0.3 + 0.17 * out;
-      p[2] = 0.3 - 0.84 * Math.max(-0.3, out);
-      p[3] = 0.5;
-      p[4] = 0.5;
-      p[5] = 1.5;
+      pose[0] = 0.36 - 0.24 * out;
+      pose[1] = 0.3 + 0.17 * out;
+      pose[2] = 0.3 - 0.84 * Math.max(-0.3, out);
+      pose[3] = 0.5;
+      pose[4] = 0.5;
+      pose[5] = 1.5;
     }
-    const s = calm() ? 30 : blow ? 40 : 11;
-    h.position.set(near_(h.position.x, p[0], s, dt), near_(h.position.y, TOP + p[1], s, dt), near_(h.position.z, p[2], s, dt));
-    h.rotation.set(p[4] + 0.12, near_(h.rotation.y, p[3], s, dt), 0);
-    f.forEach((r, n) => {
-      const c = p[5] * (n === 4 ? 0.4 : 1);
-      r.rotation.x = near_(r.rotation.x, -c * 0.8, s, dt);
-      r.userData.joint.rotation.x = r.rotation.x * 1.2;
+    const speed = calm() ? 30 : blow ? 40 : 11;
+    hand.position.set(
+      near_(hand.position.x, pose[0], speed, dt),
+      near_(hand.position.y, TOP + pose[1], speed, dt),
+      near_(hand.position.z, pose[2], speed, dt),
+    );
+    hand.rotation.set(pose[4] + 0.12, near_(hand.rotation.y, pose[3], speed, dt), 0);
+    fingers.forEach((root, n) => {
+      const curl = pose[5] * (n === 4 ? 0.4 : 1);
+      root.rotation.x = near_(root.rotation.x, -curl * 0.8, speed, dt);
+      root.userData.joint.rotation.x = root.rotation.x * 1.2;
     });
   });
 }
@@ -8564,11 +8588,11 @@ const LOOKS = {
 
 const gauss = (x, y, a, b, w, h = w) => Math.exp(-(((x - a) / w) ** 2) - ((y - b) / h) ** 2);
 function headShape(scale, cut) {
-  const g = new THREE.SphereGeometry(1, 128, 88);
-  const p = g.attributes.position;
+  const ball = new THREE.SphereGeometry(1, 128, 88);
+  const points = ball.attributes.position;
   const v = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i);
+  for (let i = 0; i < points.count; i++) {
+    v.fromBufferAttribute(points, i);
     let { x, y, z } = v;
     const f = Math.max(0, z);
     const jaw = y < -0.1 ? 1 - 0.3 * Math.min(1, (-0.1 - y) / 0.8) : 1;
@@ -8589,10 +8613,10 @@ function headShape(scale, cut) {
       y = y * cut + 0.02;
       z *= cut;
     }
-    p.setXYZ(i, x * 0.079 * scale, y * 0.112, z * 0.093);
+    points.setXYZ(i, x * 0.079 * scale, y * 0.112, z * 0.093);
   }
-  g.computeVertexNormals();
-  return g;
+  ball.computeVertexNormals();
+  return ball;
 }
 
 const LIMB = new THREE.CapsuleGeometry(1, 1, 8, 20);
@@ -8610,12 +8634,12 @@ let man = null;
 function seat(id, asks = false) {
   if (man?.id === id && man.asks === asks) return;
   if (man) scene.remove(man.group);
-  const L = LOOKS[id];
-  const tone = blend_(L.skin, PALETTE.foreground, 0.06);
+  const appearance = LOOKS[id];
+  const tone = blend_(appearance.skin, PALETTE.foreground, 0.06);
   const skin = matt(tone, 0.6);
-  const cloth = matt(blend_(L.cloth, PALETTE.background, 0.12), 0.95);
-  const collar = matt(blend_(L.collar, L.cloth, 0.45), 0.9);
-  const hair = matt(L.hair, 0.85, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const cloth = matt(blend_(appearance.cloth, PALETTE.background, 0.12), 0.95);
+  const collar = matt(blend_(appearance.collar, appearance.cloth, 0.45), 0.9);
+  const hair = matt(appearance.hair, 0.85, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const wood = matt(ROOMS[dressed].wood, 0.7);
   const group = new THREE.Group();
   scene.add(group);
@@ -8649,14 +8673,14 @@ function seat(id, asks = false) {
     ),
     cloth,
   );
-  trunk.scale.set(1.08 * L.wide, 1, 0.68);
+  trunk.scale.set(1.08 * appearance.wide, 1, 0.68);
   trunk.castShadow = trunk.receiveShadow = true;
   const chest = new THREE.Group();
   chest.add(trunk);
   hips.add(chest);
   for (const x of [-1, 1]) {
     const s = new THREE.Mesh(new THREE.SphereGeometry(0.056, 24, 18), cloth);
-    s.position.set(x * 0.168 * L.wide, 0.438, 0);
+    s.position.set(x * 0.168 * appearance.wide, 0.438, 0);
     s.castShadow = true;
     chest.add(s);
   }
@@ -8681,7 +8705,7 @@ function seat(id, asks = false) {
   head.position.set(0, 0.192, 0.018);
   head.scale.setScalar(1.13);
   neck.add(head);
-  const faceGeo = headShape(L.wide);
+  const faceGeo = headShape(appearance.wide);
   const face = new THREE.Mesh(faceGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }));
   faceGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(faceGeo.attributes.position.count * 3), 3));
   face.castShadow = face.receiveShadow = true;
@@ -8689,23 +8713,23 @@ function seat(id, asks = false) {
   for (const x of [-1, 1]) {
     const ear = new THREE.Mesh(new THREE.SphereGeometry(0.02, 18, 14), skin);
     ear.scale.set(0.42, 1.2, 0.8);
-    ear.position.set(x * 0.079 * L.wide, 0.0, -0.004);
+    ear.position.set(x * 0.079 * appearance.wide, 0.0, -0.004);
     ear.rotation.y = x * 0.35;
     head.add(ear);
   }
   // Hair is the head's own shape, a little larger, with the face cut out of it.
   // Below the hair line it sinks under the skin, so the edge is a clean one.
-  const thick = L.style === 'crop' ? 1.045 : 1.1;
-  const cap = headShape(L.wide * 1.02, thick);
+  const thick = appearance.style === 'crop' ? 1.045 : 1.1;
+  const cap = headShape(appearance.wide * 1.02, thick);
   const sunk = 0.88 / thick;
   const cp = cap.attributes.position;
-  const low = { short: -0.02, crop: 0.005, bun: -0.045, long: -0.1 }[L.style];
+  const low = { short: -0.02, crop: 0.005, bun: -0.045, long: -0.1 }[appearance.style];
   const soft = THREE.MathUtils.smoothstep;
   for (let i = 0; i < cp.count; i++) {
     const x = cp.getX(i);
     const y = cp.getY(i);
     const z = cp.getZ(i);
-    const front = 0.066 + (L.style === 'short' ? 0.004 * Math.sin(x * 90 + 1) : 0) - Math.max(0, Math.abs(x) - 0.046) * 2.2;
+    const front = 0.066 + (appearance.style === 'short' ? 0.004 * Math.sin(x * 90 + 1) : 0) - Math.max(0, Math.abs(x) - 0.046) * 2.2;
     const line = THREE.MathUtils.lerp(low, front, soft(z, -0.028, 0.03));
     const k = sunk + (1 - sunk) * soft(y, line - 0.007, line + 0.006);
     cp.setXYZ(i, x * k, y * k, z * k);
@@ -8714,13 +8738,13 @@ function seat(id, asks = false) {
   const hairs = new THREE.Mesh(cap, hair);
   hairs.castShadow = true;
   head.add(hairs);
-  if (L.style === 'bun') {
+  if (appearance.style === 'bun') {
     const b = new THREE.Mesh(new THREE.SphereGeometry(0.042, 24, 18), hair);
     b.position.set(0, 0.075, -0.1);
     b.castShadow = true;
     head.add(b);
   }
-  if (L.style === 'long')
+  if (appearance.style === 'long')
     for (const x of [-1, 1]) {
       const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, 0.12, 8, 18), hair);
       b.position.set(x * 0.072, -0.055, -0.04);
@@ -8733,7 +8757,7 @@ function seat(id, asks = false) {
   const lids = [];
   const brows = [];
   const white = matt('#e2dcd3', 0.25);
-  const iris = matt(L.age ? '#4d6470' : '#3a2718', 0.2);
+  const iris = matt(appearance.age ? '#4d6470' : '#3a2718', 0.2);
   const pupil = new THREE.MeshBasicMaterial({ color: '#080606' });
   for (const x of [-1, 1]) {
     const eye = new THREE.Group();
@@ -8766,7 +8790,7 @@ function seat(id, asks = false) {
         [0.017, -0.002, -0.006],
       ].map(a => new THREE.Vector3(...a)),
     );
-    const brow = new THREE.Mesh(new THREE.TubeGeometry(bow, 16, 0.0028, 8), matt(L.brow, 0.9));
+    const brow = new THREE.Mesh(new THREE.TubeGeometry(bow, 16, 0.0028, 8), matt(appearance.brow, 0.9));
     brow.position.set(x * 0.031, 0.033, 0.0905);
     brow.rotation.y = x * 0.35;
     brow.scale.z = 0.7;
@@ -8856,7 +8880,7 @@ function seat(id, asks = false) {
     bar,
     tone,
     skin,
-    L,
+    L: appearance,
     now: { fear: 0.4, trust: 0.2, strength: 0.8 },
     breath: 0,
     hit: 0,
@@ -8889,43 +8913,43 @@ function paintFace(wounds, less) {
   const key = less ? 0 : wounds;
   if (man.wounds === key) return;
   man.wounds = key;
-  const { face, L, tone } = man;
-  const p = face.geometry.attributes.position;
-  const c = face.geometry.attributes.color;
-  const s = new THREE.Color();
-  const k = key && Math.min(1, 0.55 + key * 0.15);
+  const { face, L: appearance, tone } = man;
+  const points = face.geometry.attributes.position;
+  const colours = face.geometry.attributes.color;
+  const colour = new THREE.Color();
+  const bruising = key && Math.min(1, 0.55 + key * 0.15);
   const bruise = blend_(tone, '#3d1240', 0.85);
   const blood = col('#8a0d10');
   const deep = blend_(tone, '#6b2f22', 0.45);
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i) / 0.079;
-    const y = p.getY(i) / 0.112;
-    const front = p.getZ(i) > 0.01 ? 1 : 0;
-    s.copy(tone);
-    s.lerp(
+  for (let i = 0; i < points.count; i++) {
+    const x = points.getX(i) / 0.079;
+    const y = points.getY(i) / 0.112;
+    const front = points.getZ(i) > 0.01 ? 1 : 0;
+    colour.copy(tone);
+    colour.lerp(
       deep,
       front *
         (0.4 * (gauss(x, y, -0.37, 0.05, 0.2, 0.12) + gauss(x, y, 0.37, 0.05, 0.2, 0.12)) +
           0.28 * gauss(x, y, 0, -0.1, 0.13) +
           0.16 * (gauss(x, y, -0.5, -0.2, 0.2) + gauss(x, y, 0.5, -0.2, 0.2))),
     );
-    if (L.age)
+    if (appearance.age)
       for (const at of [-1, 1])
-        s.lerp(
+        colour.lerp(
           deep,
           front *
             0.5 *
-            L.age *
+            appearance.age *
             (gauss(x - at * 0.02 + (y + 0.3) * at * 0.5, y, at * 0.33, -0.34, 0.035, 0.18) +
               0.6 * gauss(x, y, at * 0.36, -0.06, 0.18, 0.022) +
               0.4 * gauss(x, y, 0, 0.5, 0.35, 0.018)),
         );
-    if (k) {
-      s.lerp(
+    if (bruising) {
+      colour.lerp(
         bruise,
         clamp(
           front *
-            k *
+            bruising *
             (gauss(x, y, 0.4, 0.07, 0.24, 0.2) +
               (key > 1 ? 0.8 * gauss(x, y, -0.5, -0.33, 0.24) : 0) +
               (key > 2 ? 0.7 * gauss(x, y, -0.3, 0.45, 0.2) : 0)),
@@ -8940,92 +8964,95 @@ function paintFace(wounds, less) {
         0,
         1,
       );
-      s.lerp(blood, run);
+      colour.lerp(blood, run);
     }
-    c.setXYZ(i, s.r, s.g, s.b);
+    colours.setXYZ(i, colour.r, colour.g, colour.b);
   }
-  c.needsUpdate = true;
-  for (const lid of man.lids[1]) lid.material.color.copy(blend_(tone, '#6b2f22', 0.22)).lerp(bruise, k * 0.7);
+  colours.needsUpdate = true;
+  for (const lid of man.lids[1]) lid.material.color.copy(blend_(tone, '#6b2f22', 0.22)).lerp(bruise, bruising * 0.7);
 }
 
-const _a = new THREE.Vector3();
-const _b = new THREE.Vector3();
-function livePrisoner(dt, s, less) {
-  const m = man;
-  const n = m.now;
+const scratchShoulder = new THREE.Vector3();
+const scratchWrist = new THREE.Vector3();
+function livePrisoner(dt, session, less) {
+  const sitter = man;
+  const now = sitter.now;
   const ease = (k, to) => {
-    n[k] = near_(n[k], to, 2.5, dt);
+    now[k] = near_(now[k], to, 2.5, dt);
   };
-  ease('fear', s.fear / 100);
-  ease('trust', s.trust / 100);
-  ease('strength', s.strength / 100);
-  m.dead = near_(m.dead, s.died ? 1 : 0, 3, dt);
-  const d = m.dead;
-  const live = 1 - d;
+  ease('fear', session.fear / 100);
+  ease('trust', session.trust / 100);
+  ease('strength', session.strength / 100);
+  sitter.dead = near_(sitter.dead, session.died ? 1 : 0, 3, dt);
+  const dead = sitter.dead;
+  const live = 1 - dead;
   const still = calm();
-  m.breath += dt * (1.5 + n.fear * 2.6 + (1 - n.strength) * 0.6) * live;
-  m.hit = Math.max(0, m.hit - dt * 1.6);
-  m.flinch = Math.max(0, m.flinch - dt * 1.2);
-  m.talk = Math.max(0, m.talk - dt);
-  m.blink -= dt;
-  if (m.blink < -0.14) m.blink = 1.2 + Math.random() * 3.5;
-  const inhale = still ? 0 : Math.sin(m.breath) * live;
-  const shake_ = still ? 0 : (Math.sin(m.breath * 9.1) + Math.sin(m.breath * 13.7)) * 0.0022 * n.fear * live;
-  const weak = 1 - n.strength;
-  const hit = Math.sin(m.hit * Math.PI) * (still ? 0.25 : 1);
-  const shy = m.flinch;
-  m.chest.rotation.set(
-    0.05 + weak * 0.3 + n.trust * 0.06 - shy * 0.2 - n.fear * 0.03 + d * 0.38,
+  sitter.breath += dt * (1.5 + now.fear * 2.6 + (1 - now.strength) * 0.6) * live;
+  sitter.hit = Math.max(0, sitter.hit - dt * 1.6);
+  sitter.flinch = Math.max(0, sitter.flinch - dt * 1.2);
+  sitter.talk = Math.max(0, sitter.talk - dt);
+  sitter.blink -= dt;
+  if (sitter.blink < -0.14) sitter.blink = 1.2 + Math.random() * 3.5;
+  const inhale = still ? 0 : Math.sin(sitter.breath) * live;
+  const shake_ = still ? 0 : (Math.sin(sitter.breath * 9.1) + Math.sin(sitter.breath * 13.7)) * 0.0022 * now.fear * live;
+  const weak = 1 - now.strength;
+  const hit = Math.sin(sitter.hit * Math.PI) * (still ? 0.25 : 1);
+  const shy = sitter.flinch;
+  sitter.chest.rotation.set(
+    0.05 + weak * 0.3 + now.trust * 0.06 - shy * 0.2 - now.fear * 0.03 + dead * 0.38,
     hit * 0.24,
     hit * 0.1 + weak * 0.05 + shake_,
   );
-  m.chest.scale.set(1 + inhale * 0.008, 1 + inhale * 0.01, 1 + inhale * 0.03);
-  m.chest.position.y = n.fear * 0.008 - d * 0.03;
+  sitter.chest.scale.set(1 + inhale * 0.008, 1 + inhale * 0.01, 1 + inhale * 0.03);
+  sitter.chest.position.y = now.fear * 0.008 - dead * 0.03;
   // Fear turns the eyes away; trust brings them back.
-  const turn = (1 - n.trust) * (0.16 + 0.16 * n.fear);
-  if (Math.random() < dt * (0.5 + n.fear)) m.away = (Math.random() - 0.5) * 2;
-  const gaze = m.away * turn * live;
-  n.gaze = near_(n.gaze ?? 0, gaze, 6, dt);
-  m.neck.rotation.set(
-    0.06 + weak * 0.24 + n.fear * 0.14 - n.trust * 0.12 - shy * 0.06 + d * 0.75 - inhale * 0.012,
-    n.gaze + hit * 0.75 + shy * 0.3,
-    hit * 0.4 + shy * 0.12 + weak * 0.08 + d * 0.32,
+  const turn = (1 - now.trust) * (0.16 + 0.16 * now.fear);
+  if (Math.random() < dt * (0.5 + now.fear)) sitter.away = (Math.random() - 0.5) * 2;
+  const gaze = sitter.away * turn * live;
+  now.gaze = near_(now.gaze ?? 0, gaze, 6, dt);
+  sitter.neck.rotation.set(
+    0.06 + weak * 0.24 + now.fear * 0.14 - now.trust * 0.12 - shy * 0.06 + dead * 0.75 - inhale * 0.012,
+    now.gaze + hit * 0.75 + shy * 0.3,
+    hit * 0.4 + shy * 0.12 + weak * 0.08 + dead * 0.32,
   );
-  m.head.rotation.x = -weak * 0.05 + shake_ * 4;
-  const wide = clamp(0.6 + n.fear * 0.62 - weak * 0.45 - shy * 0.9 - hit * 0.9, 0.04, 1.3) * (m.blink < 0 ? 0.05 : 1) * (1 - d * 0.75);
-  const swollen = m.wounds > 1 ? 0.45 : 1;
-  m.lids.forEach(([top, low], i) => {
+  sitter.head.rotation.x = -weak * 0.05 + shake_ * 4;
+  const wide =
+    clamp(0.6 + now.fear * 0.62 - weak * 0.45 - shy * 0.9 - hit * 0.9, 0.04, 1.3) * (sitter.blink < 0 ? 0.05 : 1) * (1 - dead * 0.75);
+  const swollen = sitter.wounds > 1 ? 0.45 : 1;
+  sitter.lids.forEach(([top, low], i) => {
     const o = wide * (i ? swollen : 1);
     top.rotation.x = 0.5 - o * 0.95;
     low.rotation.x = Math.PI + 0.42 + o * 0.12;
   });
-  for (const e of m.eyes) e.rotation.set(weak * 0.1 + (1 - n.trust) * 0.16 - 0.05, n.gaze * 0.9, 0);
-  m.brows.forEach((b, i) => {
+  for (const e of sitter.eyes) e.rotation.set(weak * 0.1 + (1 - now.trust) * 0.16 - 0.05, now.gaze * 0.9, 0);
+  sitter.brows.forEach((b, i) => {
     const x = i ? 1 : -1;
-    b.rotation.z = x * (-0.12 - n.fear * 0.42 - hit * 0.3 + (shy + hit) * 0.35) * live;
-    b.position.y = 0.033 + n.fear * 0.004 * live - (hit + shy) * 0.005;
+    b.rotation.z = x * (-0.12 - now.fear * 0.42 - hit * 0.3 + (shy + hit) * 0.35) * live;
+    b.position.y = 0.033 + now.fear * 0.004 * live - (hit + shy) * 0.005;
   });
   const open = clamp(
-    (m.talk > 0 && !still ? 0.35 + 0.35 * Math.sin(m.talk * 17) * Math.sin(m.talk * 7.3) : 0) +
-      n.fear * 0.12 +
+    (sitter.talk > 0 && !still ? 0.35 + 0.35 * Math.sin(sitter.talk * 17) * Math.sin(sitter.talk * 7.3) : 0) +
+      now.fear * 0.12 +
       weak * 0.14 +
       hit * 0.5 +
-      d * 0.2,
+      dead * 0.2,
     0,
     1,
   );
-  m.upper.position.y = 0.0012 + open * 0.003;
-  m.under.position.y = -0.0012 - open * 0.0085;
-  m.hole.scale.y = 0.05 + open * 0.38;
-  m.hole.position.y = -open * 0.003;
-  m.mouth.scale.x = 1 - open * 0.14 + shy * 0.1;
-  paintFace(m.asks ? 0 : s.blows + (s.harl ? 2 : 0) + (PEOPLE[m.id].hurt ? 1 : 0), less);
+  sitter.upper.position.y = 0.0012 + open * 0.003;
+  sitter.under.position.y = -0.0012 - open * 0.0085;
+  sitter.hole.scale.y = 0.05 + open * 0.38;
+  sitter.hole.position.y = -open * 0.003;
+  sitter.mouth.scale.x = 1 - open * 0.14 + shy * 0.1;
+  paintFace(sitter.asks ? 0 : session.blows + (session.harl ? 2 : 0) + (PEOPLE[sitter.id].hurt ? 1 : 0), less);
   // Arms: the shoulder moves with the body, the hand stays on the table, the elbow finds its place between them.
-  m.group.updateMatrixWorld(true);
-  const pull = n.fear * 0.05 + shy * 0.07 + hit * 0.05;
-  for (const { side, upperArm, fore, hand, fingers } of m.arms) {
-    const shoulder = m.chest.localToWorld(_a.set(side * 0.178 * m.L.wide, 0.435, 0)).clone();
-    const wrist = _b.set(side * (0.095 - n.fear * 0.012) + shake_ * 1.5, TOP + 0.024, -0.26 - pull - d * 0.02 - weak * 0.03).clone();
+  sitter.group.updateMatrixWorld(true);
+  const pull = now.fear * 0.05 + shy * 0.07 + hit * 0.05;
+  for (const { side, upperArm, fore, hand, fingers } of sitter.arms) {
+    const shoulder = sitter.chest.localToWorld(scratchShoulder.set(side * 0.178 * sitter.L.wide, 0.435, 0)).clone();
+    const wrist = scratchWrist
+      .set(side * (0.095 - now.fear * 0.012) + shake_ * 1.5, TOP + 0.024, -0.26 - pull - dead * 0.02 - weak * 0.03)
+      .clone();
     const to = wrist.clone().add(new THREE.Vector3(side * 0.012, 0.012, -0.05));
     const span = to.clone().sub(shoulder);
     const far = Math.min(span.length(), 0.6);
@@ -9036,15 +9063,15 @@ function livePrisoner(dt, s, less) {
     between(upperArm, shoulder, elbow, 0.047);
     between(fore, elbow, to, 0.036);
     hand.position.copy(wrist);
-    hand.rotation.set(0.05, -side * (0.25 + n.fear * 0.1), 0);
-    fingers.forEach((f, i) => {
-      f.rotation.x = 0.1 + n.fear * 0.55 * live + (i % 2) * 0.05;
-      f.position.y = -n.fear * 0.008;
+    hand.rotation.set(0.05, -side * (0.25 + now.fear * 0.1), 0);
+    fingers.forEach((finger, i) => {
+      finger.rotation.x = 0.1 + now.fear * 0.55 * live + (i % 2) * 0.05;
+      finger.position.y = -now.fear * 0.008;
     });
   }
-  m.bar.position.copy(m.arms[0].hand.position).add(m.arms[1].hand.position).multiplyScalar(0.5);
-  m.bar.position.z -= 0.045;
-  m.bar.scale.x = 0.7;
+  sitter.bar.position.copy(sitter.arms[0].hand.position).add(sitter.arms[1].hand.position).multiplyScalar(0.5);
+  sitter.bar.position.z -= 0.045;
+  sitter.bar.scale.x = 0.7;
 }
 // ---- The game on screen: the file, the talk, the cards, input and sound. The rules are in session.js and story.js. ----
 let tale = newTale(1);
@@ -9061,7 +9088,7 @@ let stepsIn = 6;
 let bellIn = 0;
 let dim = 1;
 let dripped = 0;
-const names = q => `${caseOf(tale).id}_${caseOf(tale).asks[q].id}`;
+const names = question => `${caseOf(tale).id}_${caseOf(tale).asks[question].id}`;
 const WHO = id => say(`p_${id}`);
 // Lines run together for a screen reader. A line that ends in a closing quote has its mark inside.
 const flow = lines =>
@@ -9092,7 +9119,7 @@ function resized() {
 
 // The prisoner sits in the part of the window that the file leaves free.
 function aim(dt) {
-  const s = tale.session;
+  const session = tale.session;
   const talk = state === 'playing' && tale.phase === 'room';
   const lean = act.way === 'pressure' && act.t < SECONDS_ && !calm() ? 0.16 : 0;
   // From the head to the hands, everything must fit between the bar at the top and the talk below.
@@ -9120,7 +9147,7 @@ function aim(dt) {
   );
   camera.lookAt(0, 1.05, -0.6);
   camera.setViewOffset(innerWidth, innerHeight, aim.file, aim.low, innerWidth, innerHeight);
-  return s;
+  return session;
 }
 
 // ---- Saving -------------------------------------------------------------------------------------
@@ -9193,7 +9220,7 @@ function screenInput(key) {
 }
 
 // ---- What you see on the desk ---------------------------------------------------------------------
-const el = (tag, text, name) => {
+const element = (tag, text, name) => {
   const e = document.createElement(tag);
   if (text) e.textContent = text;
   if (name) e.className = name;
@@ -9217,7 +9244,7 @@ const again = (id, what) => {
 
 const HARSH = ['threat', 'pain'];
 const press = (text, act_, name) => {
-  const b = el('button', text, name);
+  const b = element('button', text, name);
   b.onclick = () => {
     if (busyFor <= 0) act_();
   };
@@ -9232,7 +9259,7 @@ function buildDesk() {
       aimWay(i);
       doAsk();
     });
-    b.append(el('b', String(i + 1)), say(`w_${way}`));
+    b.append(element('b', String(i + 1)), say(`w_${way}`));
     b.setAttribute('aria-describedby', 'hint');
     b.onpointerenter = b.onfocus = () => aimWay(i);
     $('ways').append(b);
@@ -9255,11 +9282,11 @@ function paintWays() {
   $('hint').classList.toggle('sure', !!sure);
 }
 
-const signsOf = s => ['fear', 'trust', 'strength'].map(k => say('sign_', { what: say(k), how: say(k + step3(s[k])) }));
-const echoOf = q => {
-  const { echo } = caseOf(tale).asks[q];
-  const h = echo && earlier(tale)(echo);
-  return h ? { h, who: CASES[echo.id].who, text: say(`a_${echo.id}_${CASES[echo.id].asks[echo.q].id}${h.answer}`) } : null;
+const signsOf = prisoner => ['fear', 'trust', 'strength'].map(k => say('sign_', { what: say(k), how: say(k + step3(prisoner[k])) }));
+const echoOf = question => {
+  const { echo } = caseOf(tale).asks[question];
+  const entry = echo && earlier(tale)(echo);
+  return entry ? { h: entry, who: CASES[echo.id].who, text: say(`a_${echo.id}_${CASES[echo.id].asks[echo.q].id}${entry.answer}`) } : null;
 };
 
 // Some words change with the owner: `pell` is the Director in act one, `pell_water` the chair of the tribunal in act two.
@@ -9275,11 +9302,11 @@ const roomNow = () =>
     : ['dawn', 'chair', 'end'].includes(tale.phase)
       ? (OWNERS[actOf(tale) + 1] ?? 'carrow')
       : actNow(tale).owner;
-const mark = h => [say('wayMark', { way: say(`w_${h.way}`) }), h.sealed && say('sealedMark')].filter(Boolean).join(' · ');
+const mark = entry => [say('wayMark', { way: say(`w_${entry.way}`) }), entry.sealed && say('sealedMark')].filter(Boolean).join(' · ');
 function paint() {
   const def = caseOf(tale);
-  const s = tale.session;
-  const inRoom = tale.phase === 'room' && s;
+  const session = tale.session;
+  const inRoom = tale.phase === 'room' && session;
   paintCard();
   $('desk').classList.toggle('carded', !$('card').hidden);
   if (!inRoom) return;
@@ -9291,59 +9318,59 @@ function paint() {
       ...own('check')
         .split(/(\{C\})/)
         .filter(Boolean)
-        .map(p => (p === '{C}' ? el('span', 'C', 'key') : p)),
+        .map(p => (p === '{C}' ? element('span', 'C', 'key') : p)),
     );
   }
   put_('who', say('age', { who: WHO(def.who), n: PEOPLE[def.who].age, job: say(`j_${def.who}`) }));
-  put_('turns', say('turns', { n: s.turns }));
-  $('turns').className = s.turns < 3 ? 'few' : '';
-  put_('signs', signsOf(s).join(' · '));
+  put_('turns', say('turns', { n: session.turns }));
+  $('turns').className = session.turns < 3 ? 'few' : '';
+  put_('signs', signsOf(session).join(' · '));
   put_('did', said_[0]);
   put_('says', said_[1]);
   if ($('asks').children.length !== def.asks.length || $('asks').dataset.id !== def.id) {
     $('asks').dataset.id = def.id;
     $('asks').replaceChildren(
-      ...def.asks.map((_, q) =>
+      ...def.asks.map((_, question) =>
         press('', () => {
-          choose(q);
+          choose(question);
         }),
       ),
     );
   }
-  [...$('asks').children].forEach((b, q) => {
-    const h = latest(s, q);
-    const marks = el('span', h ? mark(h) : '', 'marks');
-    if (h?.checked) marks.append(' · ', el(h.checked === 'clash' ? 'b' : 'span', own(`m_${h.checked}`)));
+  [...$('asks').children].forEach((b, question) => {
+    const entry = latest(session, question);
+    const marks = element('span', entry ? mark(entry) : '', 'marks');
+    if (entry?.checked) marks.append(' · ', element(entry.checked === 'clash' ? 'b' : 'span', own(`m_${entry.checked}`)));
     b.replaceChildren(
-      say(`q_${names(q)}`),
-      el('span', h ? say(`a_${names(q)}${h.answer}`) : say('noAnswer'), h ? 'said' : 'said dim'),
+      say(`q_${names(question)}`),
+      element('span', entry ? say(`a_${names(question)}${entry.answer}`) : say('noAnswer'), entry ? 'said' : 'said dim'),
       marks,
     );
-    b.setAttribute('aria-pressed', q === asking);
+    b.setAttribute('aria-pressed', question === asking);
   });
   const other = echoOf(asking);
   $('papers').replaceChildren(
-    el('p', say(`f_${names(asking)}`)),
-    ...(other ? [el('p', say('echoLine', { other: WHO(other.who), text: other.text, way: say(`w_${other.h.way}`) }))] : []),
+    element('p', say(`f_${names(asking)}`)),
+    ...(other ? [element('p', say('echoLine', { other: WHO(other.who), text: other.text, way: say(`w_${other.h.way}`) }))] : []),
   );
   $('check').disabled = !moves(tale).includes(`check:${asking}`);
   paintWays();
 }
 
-function choose(q) {
-  asking = q;
+function choose(question) {
+  asking = question;
   sure = null;
   paint();
-  $('asks').children[q].scrollIntoView({ block: 'nearest' });
-  urge(flow([say(`q_${names(q)}`), ...[...$('asks').children[q].children, ...$('papers').children].map(e => e.textContent)]));
+  $('asks').children[question].scrollIntoView({ block: 'nearest' });
+  urge(flow([say(`q_${names(question)}`), ...[...$('asks').children[question].children, ...$('papers').children].map(e => e.textContent)]));
 }
 
 // Cards: everything that isn't the session itself. Each is a title, some text, and choices.
 function cardNow() {
   const def = caseOf(tale);
-  const s = tale.session;
+  const session = tale.session;
   const who = WHO(def.who);
-  const n = tale.at + 1;
+  const caseNumber = tale.at + 1;
   const quiet = { who };
   if (!warned)
     return {
@@ -9380,28 +9407,28 @@ function cardNow() {
     };
   if (tale.phase === 'brief')
     return {
-      id: `brief${n}`,
-      over: `${actName()} · ${say('caseNo', { n, of: 12 })} · ${own('pell')}`,
+      id: `brief${caseNumber}`,
+      over: `${actName()} · ${say('caseNo', { n: caseNumber, of: 12 })} · ${own('pell')}`,
       name: say('age', { who, n: PEOPLE[def.who].age, job: say(`j_${def.who}`) }),
       text: [
         say(`b_${def.id}`),
         ...(def.id === 'witness' ? [say(lied(tale) ? 'wit1' : 'wit0')] : []),
         ...(def.back ? [say(`back_${def.id}_${memoryOf(tale, def.back) ?? 'fair'}`)] : []),
-        { list: def.asks.map((_, q) => say(`q_${names(q)}`)), head: say('demand') },
+        { list: def.asks.map((_, question) => say(`q_${names(question)}`)), head: say('demand') },
         say('turnsGiven', { n: turnsOf(tale) }),
         own(`favour${favour(tale)}`),
       ],
       picks: [{ text: say('open'), act: () => go('go') }],
     };
   if (tale.phase === 'room' && !busyFor) {
-    if (s.died)
+    if (session.died)
       return {
         id: 'died',
         name: who,
         text: [say('died', quiet), say('diedSays', quiet)],
         picks: [{ text: say('report'), act: () => go('close') }],
       };
-    if (ordered(s, def))
+    if (ordered(session, def))
       return {
         id: 'order',
         over: own('pell'),
@@ -9409,12 +9436,12 @@ function cardNow() {
         text: [say(`k_${def.id}`)],
         picks: ['obey', 'refuse', 'stall'].map(k => ({ text: say(k), act: () => go(`order:${k}`) })),
       };
-    if (s.turns === 0)
+    if (session.turns === 0)
       return {
         id: 'time',
         name: say('phone'),
         text: [said_[1], own('outOfTime')],
-        picks: moves(tale).map(m => ({ text: m === 'more' ? say('more') : say('report'), act: () => go(m) })),
+        picks: moves(tale).map(choice => ({ text: choice === 'more' ? say('more') : say('report'), act: () => go(choice) })),
       };
   }
   if (tale.phase === 'report')
@@ -9424,23 +9451,23 @@ function cardNow() {
       name: own('report'),
       text: [own('reportSays')],
       picks: [
-        ...def.asks.flatMap((_, q) => [
-          { head: say(`q_${names(q)}`) },
+        ...def.asks.flatMap((_, question) => [
+          { head: say(`q_${names(question)}`) },
           ...moves(tale)
-            .filter(m => m.startsWith(`write:${q}:`))
-            .map(m => {
-              const a = m.split(':')[2];
-              const h = a === '-' ? null : s.heard.findLast(x => x.q === q && x.answer === +a);
+            .filter(choice => choice.startsWith(`write:${question}:`))
+            .map(choice => {
+              const a = choice.split(':')[2];
+              const entry = a === '-' ? null : session.heard.findLast(x => x.q === question && x.answer === +a);
               return {
                 line: true,
-                on: tale.report[q] === (h ? h.answer : null),
-                text: h
+                on: tale.report[question] === (entry ? entry.answer : null),
+                text: entry
                   ? say('withNote', {
-                      text: say(`a_${names(q)}${a}`),
-                      note: [mark(h), h.checked && own(`m_${h.checked}`)].filter(Boolean).join(' · '),
+                      text: say(`a_${names(question)}${a}`),
+                      note: [mark(entry), entry.checked && own(`m_${entry.checked}`)].filter(Boolean).join(' · '),
                     })
                   : say('unknown'),
-                act: () => go(m),
+                act: () => go(choice),
               };
             }),
         ]),
@@ -9454,20 +9481,22 @@ function cardNow() {
       ],
     };
   if (tale.phase === 'after') {
-    const f = tale.files.at(-1);
+    const file = tale.files.at(-1);
     return {
-      id: `after${n}`,
+      id: `after${caseNumber}`,
       over: who,
       name: say('cameOf'),
       text: [
-        ...(f.died ? [own('diedReport')] : []),
-        ...f.report
-          .map((a, q) => (a === null || (f.died && def.asks[q].dooms !== undefined) ? null : say(`c_${names(q)}${a}`)))
+        ...(file.died ? [own('diedReport')] : []),
+        ...file.report
+          .map((a, question) =>
+            a === null || (file.died && def.asks[question].dooms !== undefined) ? null : say(`c_${names(question)}${a}`),
+          )
           .filter(Boolean),
-        ...(f.report.includes(null) ? [own('noLine')] : []),
-        ...(f.broke ? [say('broke', quiet)] : []),
-        ...(def.owner === 'water' && f.blows ? [say('benches_water')] : []),
-        ...(disobeyed(def, f) ? [say('spared_carrow')] : []),
+        ...(file.report.includes(null) ? [own('noLine')] : []),
+        ...(file.broke ? [say('broke', quiet)] : []),
+        ...(def.owner === 'water' && file.blows ? [say('benches_water')] : []),
+        ...(disobeyed(def, file) ? [say('spared_carrow')] : []),
         own(`favour${favour(tale)}`),
       ],
       picks: [{ text: own('next'), act: () => go('go') }],
@@ -9475,7 +9504,7 @@ function cardNow() {
   }
   if (tale.phase === 'night')
     return {
-      id: `night${n}`,
+      id: `night${caseNumber}`,
       name: own('nightTitle'),
       text: [own('night1'), own('night2')],
       picks: moves(tale)
@@ -9483,32 +9512,42 @@ function cardNow() {
         .map(k => ({ text: say(k), act: () => go(k) })),
     };
   if (tale.phase === 'dawn')
-    return { id: `dawn${n}`, over: actName(), name: own('endTitle'), text: actText(), picks: [{ text: say('next'), act: () => go('go') }] };
+    return {
+      id: `dawn${caseNumber}`,
+      over: actName(),
+      name: own('endTitle'),
+      text: actText(),
+      picks: [{ text: say('next'), act: () => go('go') }],
+    };
   if (tale.phase === 'chair') {
-    const c = tale.chair;
+    const chair = tale.chair;
     const asker = say(`y_${askerOf(tale)}`);
     const can = moves(tale);
-    const lines = { 0: truthOf(c.q), 1: say(`x_${c.q}1`), 2: say(`x_${c.q}2`), '-': say('x_silent') };
+    const lines = { 0: truthOf(chair.q), 1: say(`x_${chair.q}1`), 2: say(`x_${chair.q}2`), '-': say('x_silent') };
     return {
-      id: `chair${c.used}`,
+      id: `chair${chair.used}`,
       over: say('chair'),
-      name: say(`x_${c.q}`),
+      name: say(`x_${chair.q}`),
       text: [
-        ...(c.used === 1 ? [say(`x_intro_${askerOf(tale)}`), say('x_rule')] : []),
-        say(`y_${wayNow(c)}`, { who: asker }),
-        signsOf(c).join(' · '),
+        ...(chair.used === 1 ? [say(`x_intro_${askerOf(tale)}`), say('x_rule')] : []),
+        say(`y_${wayNow(chair)}`, { who: asker }),
+        signsOf(chair).join(' · '),
       ],
       picks: Object.entries(lines)
         .sort(([a], [b]) => '012-'.indexOf(a) - '012-'.indexOf(b))
         .map(([k, text]) => {
-          const m = `say:${k}`;
-          const off = !can.includes(m);
+          const choice = `say:${k}`;
+          const off = !can.includes(choice);
           return {
             line: true,
             off,
-            text: off ? say('withNote', { text, note: say(k === '-' ? 'x_gone_silent' : 'x_gone') }) : sure?.id === m ? sure.text : text,
+            text: off
+              ? say('withNote', { text, note: say(k === '-' ? 'x_gone_silent' : 'x_gone') })
+              : sure?.id === choice
+                ? sure.text
+                : text,
             act: () => {
-              if (k === '-' || again(m, say('x_say'))) go(m);
+              if (k === '-' || again(choice, say('x_say'))) go(choice);
             },
           };
         }),
@@ -9535,10 +9574,10 @@ function cardNow() {
 
 // What became of the files, the next owner, the people, and the account that nobody had at the time.
 const actText = () => [own(`e_${tale.ends.at(-1)}`), own('e_door'), ...accountText(actFiles(tale))];
-const truthOf = q =>
-  q === 0
+const truthOf = question =>
+  question === 0
     ? say(knowsFire(tale) ? 'x_00' : 'x_00_never')
-    : q === 1
+    : question === 1
       ? say(`x_10_${filesAre(tale)}`)
       : openerOf(tale)
         ? say('x_20', { who: WHO(openerOf(tale)) })
@@ -9563,11 +9602,11 @@ function endText() {
 }
 
 function accountText(files, gave) {
-  const t = tally({ files });
+  const totals = tally({ files });
   if (gave) {
-    t.hit += (gave.friend ? 1 : 0) + (gave.many ? 11 : 0);
+    totals.hit += (gave.friend ? 1 : 0) + (gave.many ? 11 : 0);
   }
-  const line = f => (gave?.friend === f.who ? say('x_gone_', { who: WHO(f.who) }) : say(`m_${f.who}_${f.memory}`));
+  const line = file => (gave?.friend === file.who ? say('x_gone_', { who: WHO(file.who) }) : say(`m_${file.who}_${file.memory}`));
   // On the last page each act has its own heading, because years lie between them.
   return [
     ...(gave
@@ -9577,29 +9616,29 @@ function accountText(files, gave) {
     say('accountSays'),
     {
       list: [
-        say('t_rough', { n: t.rough, right: t.roughTrue }),
-        say('t_calm', { n: t.calm, right: t.calmTrue }),
-        say('t_hit', { n: t.hit }),
-        say('t_dead', { n: t.dead }),
+        say('t_rough', { n: totals.rough, right: totals.roughTrue }),
+        say('t_calm', { n: totals.calm, right: totals.calmTrue }),
+        say('t_hit', { n: totals.hit }),
+        say('t_dead', { n: totals.dead }),
       ],
     },
-    ...files.flatMap(f => [
-      { head: WHO(f.who) },
-      ...f.heard.map(h => {
-        const { asks } = CASES[f.id];
-        const k = `${f.id}_${asks[h.q].id}`;
+    ...files.flatMap(file => [
+      { head: WHO(file.who) },
+      ...file.heard.map(entry => {
+        const { asks } = CASES[file.id];
+        const k = `${file.id}_${asks[entry.q].id}`;
         return {
           said: say('withNote', {
-            text: say(`a_${k}${h.answer}`),
+            text: say(`a_${k}${entry.answer}`),
             note: [
-              mark(h),
-              say(h.answer === 0 ? 'wasTrue' : 'wasFalse'),
-              f.report[h.q] === h.answer && say(CASES[f.id].owner === 'carrow' ? 'signed_carrow' : 'signed'),
+              mark(entry),
+              say(entry.answer === 0 ? 'wasTrue' : 'wasFalse'),
+              file.report[entry.q] === entry.answer && say(CASES[file.id].owner === 'carrow' ? 'signed_carrow' : 'signed'),
             ]
               .filter(Boolean)
               .join(' · '),
           }),
-          false: h.answer !== 0,
+          false: entry.answer !== 0,
         };
       }),
     ]),
@@ -9611,31 +9650,31 @@ let shownCard = null;
 let untold = false;
 const beside = () => !!tale.session && ['room', 'report', 'after', 'chair'].includes(tale.phase); // the one across the table stays in view
 function paintCard() {
-  const c = cardNow();
+  const card = cardNow();
   const box = $('card');
-  box.hidden = !c;
-  if (!c) {
+  box.hidden = !card;
+  if (!card) {
     shownCard = null;
     return;
   }
-  const fresh = shownCard !== c.id || (untold && state === 'playing');
+  const fresh = shownCard !== card.id || (untold && state === 'playing');
   const at = [...$('card-picks').querySelectorAll('button')].indexOf(document.activeElement);
-  shownCard = c.id;
+  shownCard = card.id;
   box.classList.toggle('beside', beside());
-  put_('card-over', c.over ?? '');
-  put_('card-name', c.name);
-  const lines = c.text.flatMap(t =>
-    typeof t === 'string'
-      ? [el('p', t)]
-      : t.said
-        ? [el('p', t.said, `said ${t.false ? 'false' : ''}`)]
+  put_('card-over', card.over ?? '');
+  put_('card-name', card.name);
+  const lines = card.text.flatMap(line =>
+    typeof line === 'string'
+      ? [element('p', line)]
+      : line.said
+        ? [element('p', line.said, `said ${line.false ? 'false' : ''}`)]
         : [
-            el('h3', t.head),
-            ...(t.list
+            element('h3', line.head),
+            ...(line.list
               ? [
                   (() => {
-                    const u = el('ul');
-                    u.append(...t.list.map(x => el('li', x)));
+                    const u = element('ul');
+                    u.append(...line.list.map(x => element('li', x)));
                     return u;
                   })(),
                 ]
@@ -9644,11 +9683,11 @@ function paintCard() {
   );
   $('card-text').replaceChildren(...lines);
   $('card-picks').replaceChildren(
-    ...c.picks.map(p => {
-      if (p.head !== undefined) return el('h3', p.head);
-      const b = press(p.text, p.act, p.line ? 'line' : '');
-      if (p.on !== undefined) b.setAttribute('aria-pressed', p.on);
-      b.disabled = !!p.off;
+    ...card.picks.map(pick => {
+      if (pick.head !== undefined) return element('h3', pick.head);
+      const b = press(pick.text, pick.act, pick.line ? 'line' : '');
+      if (pick.on !== undefined) b.setAttribute('aria-pressed', pick.on);
+      b.disabled = !!pick.off;
       return b;
     }),
   );
@@ -9656,11 +9695,11 @@ function paintCard() {
     box.scrollTop = 0;
     untold = state !== 'playing';
     if (!untold) box.focus({ preventScroll: true });
-    const long = /^(end|dawn)/.test(c.id);
+    const long = /^(end|dawn)/.test(card.id);
     if (!untold)
       tell(
         flow([
-          c.name,
+          card.name,
           ...(long
             ? lines.slice(
                 0,
@@ -9677,7 +9716,7 @@ function paintCard() {
 function go(text) {
   const before = tale.phase;
   const last = move(tale, text);
-  const s = tale.session;
+  const session = tale.session;
   const def = caseOf(tale);
   const [what] = text.split(':');
   const who = WHO(def.who);
@@ -9696,7 +9735,7 @@ function go(text) {
         ? say('seen', { who })
         : last.what === 'died'
           ? say('died', { who })
-          : `${say(`r_${them}_${last.way}`)}\n${last.what === 'said' ? say(`a_${names(last.q)}${last.answer}`) : say(`n_${them}${s.used % 2}`)}`;
+          : `${say(`r_${them}_${last.way}`)}\n${last.what === 'said' ? say(`a_${names(last.q)}${last.answer}`) : say(`n_${them}${session.used % 2}`)}`;
     said_ = [did, reply];
     if (last.what === 'said') man.talk = 2.4;
     if (last.way === 'pressure' || last.way === 'threat') man.flinch = 0.9;
@@ -9704,7 +9743,7 @@ function go(text) {
     if (last.way === 'patience') noise(0.05, 0.03, 3000);
     if (last.way === 'pressure') knock(0.25);
     if (last.way === 'threat') setTimeout(() => knock(0.45), 380);
-    urge(flow([did, ...reply.split('\n'), say('turns', { n: s.turns }), ...signsOf(s)]));
+    urge(flow([did, ...reply.split('\n'), say('turns', { n: session.turns }), ...signsOf(session)]));
   }
   if (what === 'check') {
     act.way = 'trick';
@@ -9716,7 +9755,7 @@ function go(text) {
     urge(said_[0]);
   }
   if (what === 'order') {
-    const did = s.order === 'obey' ? 'obey' : last.what === 'died' ? 'harl' : last.what;
+    const did = session.order === 'obey' ? 'obey' : last.what === 'died' ? 'harl' : last.what;
     said_ = [
       did === 'harl' || did === 'stall' ? own(`s_${did}`, { who }) : say(`s_${did}`, { who }),
       last.what === 'died' ? say('died', { who }) : '',
@@ -9724,8 +9763,8 @@ function go(text) {
     busyFor = 1.5;
     act.t = 0;
     act.struck = 0;
-    act.way = s.order === 'obey' || s.harl ? 'pain' : null;
-    act.other = s.harl;
+    act.way = session.order === 'obey' || session.harl ? 'pain' : null;
+    act.other = session.harl;
     urge(flow(said_));
   }
   if (what === 'more') {
@@ -9745,7 +9784,7 @@ function go(text) {
     for (const m of spots_) m.visible = false;
     said_ = ['', say(`o_${def.id}`)];
     walk(4);
-    tell(flow([said_[1], say('turns', { n: s.turns }), ...signsOf(s)]));
+    tell(flow([said_[1], say('turns', { n: session.turns }), ...signsOf(session)]));
   }
   if (what === 'say') {
     noise(0.2, 0.05, 2600);
@@ -9778,10 +9817,11 @@ function keepStory() {
 }
 
 const doAsk = () => {
-  const m = `ask:${asking}:${WAY_NAMES[wayAt]}`;
-  if (busyFor || !moves(tale).includes(m) || (HARSH.includes(WAY_NAMES[wayAt]) && !again(m, say(`w_${WAY_NAMES[wayAt]}`)))) return;
+  const choice = `ask:${asking}:${WAY_NAMES[wayAt]}`;
+  if (busyFor || !moves(tale).includes(choice) || (HARSH.includes(WAY_NAMES[wayAt]) && !again(choice, say(`w_${WAY_NAMES[wayAt]}`))))
+    return;
   act.other = false;
-  go(m);
+  go(choice);
 };
 
 const doEnd = () => {
@@ -9789,25 +9829,25 @@ const doEnd = () => {
 };
 
 const doCheck = () => {
-  const m = `check:${asking}`;
+  const choice = `check:${asking}`;
   if (busyFor) return;
-  if (moves(tale).includes(m)) go(m);
+  if (moves(tale).includes(choice)) go(choice);
   else urge(say('noAnswer'));
 };
 
 function standing() {
-  const s = tale.session;
-  return tale.phase === 'room' && s
+  const session = tale.session;
+  return tale.phase === 'room' && session
     ? say('stands', {
         who: WHO(caseOf(tale).who),
-        n: s.turns,
-        fear: say(`fear${step3(s.fear)}`),
-        trust: say(`trust${step3(s.trust)}`),
-        strength: say(`strength${step3(s.strength)}`),
+        n: session.turns,
+        fear: say(`fear${step3(session.fear)}`),
+        trust: say(`trust${step3(session.trust)}`),
+        strength: say(`strength${step3(session.strength)}`),
         lines: caseOf(tale)
-          .asks.map((_, q) => {
-            const h = latest(s, q);
-            return say('line', { q: say(`q_${names(q)}`), a: h ? say(`a_${names(q)}${h.answer}`) : say('noAnswer') });
+          .asks.map((_, question) => {
+            const entry = latest(session, question);
+            return say('line', { q: say(`q_${names(question)}`), a: entry ? say(`a_${names(question)}${entry.answer}`) : say('noAnswer') });
           })
           .join(LANG === 'zh' ? '' : ' '),
       })
@@ -9855,12 +9895,12 @@ function hear(dt) {
     }
   }
   if (state !== 'playing' || tale.phase !== 'room') return;
-  const s = tale.session;
-  if (!s.died && (breathIn -= dt) <= 0) {
-    const fast = 1.5 + s.fear * 0.026;
+  const session = tale.session;
+  if (!session.died && (breathIn -= dt) <= 0) {
+    const fast = 1.5 + session.fear * 0.026;
     breathIn = Math.PI / fast;
     hear.in = !hear.in;
-    noise(Math.min(0.9, breathIn * 0.8), 0.012 + s.fear * 0.0002 + (100 - s.strength) * 0.0002, hear.in ? 1500 : 800);
+    noise(Math.min(0.9, breathIn * 0.8), 0.012 + session.fear * 0.0002 + (100 - session.strength) * 0.0002, hear.in ? 1500 : 800);
   }
   if ((stepsIn -= dt) <= 0) {
     stepsIn = 14 + Math.random() * 22;
@@ -9993,7 +10033,7 @@ function draw(dt) {
     else $('ways').children[wayAt].focus({ preventScroll: true });
   }
   dressRoom(roomNow());
-  const s =
+  const session =
     tale.phase === 'chair'
       ? (aim(dt), { fear: 10, trust: 60, strength: 100, hurt: 0, blows: 0, harl: false, died: false })
       : (aim(dt) ?? { fear: 40, trust: 20, strength: 80, blows: 0, harl: false, died: false });
@@ -10009,10 +10049,10 @@ function draw(dt) {
   const drink = act.way === 'kindness' && act.t < SECONDS_ ? Math.min(1, act.t / 0.8) : (cup.userData.given ?? 0);
   cup.userData.given = drink;
   cup.position.set(0.5 - drink * 0.5, TOP, 0.12 - drink * 0.33);
-  hands.skin.color.copy(hands.clean).lerp(col('#6d0b0e'), !toned && s.blows ? 0.4 : 0);
+  hands.skin.color.copy(hands.clean).lerp(col('#6d0b0e'), !toned && session.blows ? 0.4 : 0);
   man.group.visible = tale.session !== null && !['night', 'dawn', 'end', 'brief'].includes(tale.phase);
   mine_.visible = !['dawn', 'chair', 'end'].includes(tale.phase);
-  if (man.group.visible) livePrisoner(dt, s, toned);
+  if (man.group.visible) livePrisoner(dt, session, toned);
 }
 // =============================================================================
 // THE FRAME, PART TWO: screens, rounds and the loop. The same in every one of these games.
