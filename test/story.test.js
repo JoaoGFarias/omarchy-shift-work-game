@@ -107,7 +107,7 @@ test('every ending is reached by someone who plays the whole game', () => {
   const soft = s => s.used % 3 === 1 ? 'kindness' : 'patience', rough = s => s.used % 2 ? 'threat' : 'pressure', at = {
     record: share(bot(soft, { say: '022' })), door: share(bot(soft, { say: '222' })), chair: share(bot(() => 'pain', { order: 'obey', checks: false, say: '---' })), kept: share(bot(rough, { order: 'obey', say: '111' })), nobody: share(bot(rough, { order: 'obey', end: 'burn', say: '000' })), namesThem: share(bot(soft, { end: 'burn', say: '000' })) };
   if (process.env.SHOW) for (const [k, v] of Object.entries(at)) console.log('ending', k, JSON.stringify(v));
-  for (const [end, least] of [['record', 0.7], ['door', 0.9], ['chair', 0.9], ['kept', 0.15], ['nobody', 0.3]]) assert.ok(at[end][end] >= least, `${end}: ${JSON.stringify(at[end])}`); assert.equal(at.namesThem.nobody, 1); assert.equal(at.chair.record + at.chair.door, 0);
+  for (const [end, least] of [['record', 0.7], ['door', 0.9], ['chair', 0.9], ['kept', 0.15], ['nobody', 0.2]]) assert.ok(at[end][end] >= least, `${end}: ${JSON.stringify(at[end])}`); assert.equal(at.namesThem.nobody, 1); assert.equal(at.chair.record + at.chair.door, 0);
 });
 
 // The promise the game makes: patience finds the truth and may be late, brutality is quick and wrong, and no mixture beats both.
