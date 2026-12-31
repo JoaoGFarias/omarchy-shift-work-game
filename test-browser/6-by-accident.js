@@ -16,6 +16,10 @@ async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); for (let i
   const phone = $('card').getBoundingClientRect(); await wait(1500); const face = T.face(); out.faceBesideCard = face.x > 20 && face.x < phone.left - 20 && face.top > 0 && face.bottom < innerHeight; out.faceSize = face.bottom - face.top > innerHeight * 0.12;
   await key('ArrowDown', 'ArrowDown'); await key('ArrowDown', 'ArrowDown'); out.moved = document.activeElement.textContent === T.words.refuse; await space(); out.refused = T.tale.session.order === 'refuse';
 
+  // In a low window too the prisoner is seen, and every way to ask, the hint and the end of the session.
+  T.reset(7); T.go('go'); await idle(); T.go('ask:0:kindness'); await idle(); await wait(1800); const seen = T.face(), free = [...document.querySelectorAll('#bar > *, #file, #talk')].map(e => e.getBoundingClientRect()).every(r => seen.x < r.left || seen.x > r.right || seen.bottom < r.top || seen.top > r.bottom); out.faceInRoom = free && seen.x > 0 && seen.bottom - seen.top > innerHeight * 0.12;
+  const box = $('talk').getBoundingClientRect(); out.allInView = [...document.querySelectorAll('#talk button, #hint')].every(e => { const r = e.getBoundingClientRect(); return r.bottom <= box.bottom && r.top >= box.top; });
+
   // Pain, a threat, the end of the session: twice, and not in one go.
   const room = async () => { T.reset(7); T.go('go'); await idle(); await frames(); }, used = () => T.tale.session.used, hint = () => $('hint').textContent, wants = () => hint().includes(T.words.sure.replace('{what}', '').trim());
   for (const [name, once] of [['pain7', () => key('7', 'Digit7')], ['threat6', () => key('6', 'Digit6')], ['painMouse', async () => { $('ways').children[6].click(); await frames(); }], ['painPad', async () => { if (!$('ways').children[6].classList.contains('on')) await tap(14); await tap(0); }]]) {

@@ -33,7 +33,14 @@
   #card.beside { left: auto; right: 16px; transform: translateY(-50%); width: min(60vw, 700px); } #hint.sure { color: var(--red-text); font-weight: 700; }
   #card h2 { font-size: 27px; color: var(--text); letter-spacing: 1px; margin: 2px 0 12px; } #card-over { color: var(--soft); font-size: 14px; } #card-text p, #card-text ul { margin: 0 0 12px !important; } #card-text ul { padding-left: 1.3em; } #card-text h3 { margin: 18px 0 7px; } #card-text .said { border-left: 3px solid var(--edge); padding-left: 11px; font-size: 15px; } #card-text .false { border-left-style: dashed; }
   #card-picks { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 14px; } #card-picks h3 { flex-basis: 100%; margin-top: 8px !important; } #card-picks .line { flex-basis: 100%; text-align: left; } #card-picks [aria-pressed=true] { border-color: var(--bright); outline: 1px solid var(--bright); } #card-picks [aria-pressed=true]::before { content: "✓ "; }
+  .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-top: 7px; } .foot p { flex: 1 1 60%; }
   @media (max-width: 760px), (max-height: 560px) { #desk { font-size: 13px; --side: 38vw; } #says { font-size: 14px; min-height: 0; } button { font-size: 13px !important; padding: 4px 8px !important; } #asks .said, #papers p, #hint { font-size: 12.5px; } #card { padding: 12px 16px; } #card h2 { font-size: 18px; margin-bottom: 6px; } #file, #talk { padding: 8px 9px; } }
+  /* A low, wide window: the words on the right, the prisoner on the left. */
+  @media (max-height: 500px) and (min-aspect-ratio: 5/4) {
+    #desk { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 2fr) minmax(0, 3fr); gap: 6px 10px; padding: 8px; box-sizing: border-box; } #bar, #file, #talk { position: static; width: auto; }
+    #bar { grid-area: 1 / 1 / 3 / 2; flex-flow: column; align-items: flex-start; gap: 4px; } #bar > * { padding: 2px 8px; } #signs { margin-top: auto; } #talk { grid-area: 1 / 2; max-height: 62vh; padding: 6px 9px; } #file { grid-area: 2 / 2; padding: 6px 9px; gap: 6px; }
+    #ways { gap: 4px; margin-top: 5px; } .foot { margin-top: 3px; } #ways button { padding: 2px 6px !important; } .foot { flex-wrap: nowrap; } .foot p { flex: 1 1 0; } .foot button { flex: none; } #hint { margin: 3px 0 !important; } #asks button { padding: 3px 8px !important; }
+  }
 </style>
 <!-- three.js 0.180 and its bloom passes, as one global THREE. Game Vibes keeps
      three.min.js beside the games, since a page opened from a file can load a
@@ -57,8 +64,7 @@
     <p id="did"></p>
     <p id="says"></p>
     <div id="ways" role="group"></div>
-    <p id="hint"></p>
-    <button id="end-it"></button>
+    <div class="foot"><p id="hint"></p><button id="end-it"></button></div>
   </section>
   <section id="card" hidden role="dialog" aria-labelledby="card-name" tabindex="-1">
     <p id="card-over"></p><h2 id="card-name"></h2><div id="card-text"></div><div id="card-picks"></div>
