@@ -9713,6 +9713,56 @@ function paintCard() {
 }
 
 // ---- One move -------------------------------------------------------------------------------------
+function tellAnswer(last, who, them, session) {
+  act.way = last.way;
+  act.t = 0;
+  act.struck = 0;
+  busyFor = 1.5;
+  const did = say(`d_${last.way}`, { who });
+  const reply =
+    last.what === 'seen'
+      ? say('seen', { who })
+      : last.what === 'died'
+        ? say('died', { who })
+        : `${say(`r_${them}_${last.way}`)}\n${last.what === 'said' ? say(`a_${names(last.q)}${last.answer}`) : say(`n_${them}${session.used % 2}`)}`;
+  said_ = [did, reply];
+  if (last.what === 'said') man.talk = 2.4;
+  if (last.way === 'pressure' || last.way === 'threat') man.flinch = 0.9;
+  if (last.way === 'kindness') noise(0.12, 0.05, 900);
+  if (last.way === 'patience') noise(0.05, 0.03, 3000);
+  if (last.way === 'pressure') knock(0.25);
+  if (last.way === 'threat') setTimeout(() => knock(0.45), 380);
+  urge(flow([did, ...reply.split('\n'), say('turns', { n: session.turns }), ...signsOf(session)]));
+}
+
+function tellOrder(session, last, who) {
+  const did = session.order === 'obey' ? 'obey' : last.what === 'died' ? 'harl' : last.what;
+  said_ = [
+    did === 'harl' || did === 'stall' ? own(`s_${did}`, { who }) : say(`s_${did}`, { who }),
+    last.what === 'died' ? say('died', { who }) : '',
+  ];
+  busyFor = 1.5;
+  act.t = 0;
+  act.struck = 0;
+  act.way = session.order === 'obey' || session.harl ? 'pain' : null;
+  act.other = session.harl;
+  urge(flow(said_));
+}
+
+// Somebody is brought into the room.
+function bringIn(def, session) {
+  seat(def.who);
+  man.group.visible = true;
+  cup.userData.given = 0;
+  asking = wayAt = 0;
+  act.way = null;
+  dripped = 0;
+  for (const m of spots_) m.visible = false;
+  said_ = ['', say(`o_${def.id}`)];
+  walk(4);
+  tell(flow([said_[1], say('turns', { n: session.turns }), ...signsOf(session)]));
+}
+
 function go(text) {
   const before = tale.phase;
   const last = move(tale, text);
@@ -9725,25 +9775,7 @@ function go(text) {
   log('info', 'move', text);
   save_();
   if (what === 'ask') {
-    act.way = last.way;
-    act.t = 0;
-    act.struck = 0;
-    busyFor = 1.5;
-    const did = say(`d_${last.way}`, { who });
-    const reply =
-      last.what === 'seen'
-        ? say('seen', { who })
-        : last.what === 'died'
-          ? say('died', { who })
-          : `${say(`r_${them}_${last.way}`)}\n${last.what === 'said' ? say(`a_${names(last.q)}${last.answer}`) : say(`n_${them}${session.used % 2}`)}`;
-    said_ = [did, reply];
-    if (last.what === 'said') man.talk = 2.4;
-    if (last.way === 'pressure' || last.way === 'threat') man.flinch = 0.9;
-    if (last.way === 'kindness') noise(0.12, 0.05, 900);
-    if (last.way === 'patience') noise(0.05, 0.03, 3000);
-    if (last.way === 'pressure') knock(0.25);
-    if (last.way === 'threat') setTimeout(() => knock(0.45), 380);
-    urge(flow([did, ...reply.split('\n'), say('turns', { n: session.turns }), ...signsOf(session)]));
+    tellAnswer(last, who, them, session);
   }
   if (what === 'check') {
     act.way = 'trick';
@@ -9755,17 +9787,7 @@ function go(text) {
     urge(said_[0]);
   }
   if (what === 'order') {
-    const did = session.order === 'obey' ? 'obey' : last.what === 'died' ? 'harl' : last.what;
-    said_ = [
-      did === 'harl' || did === 'stall' ? own(`s_${did}`, { who }) : say(`s_${did}`, { who }),
-      last.what === 'died' ? say('died', { who }) : '',
-    ];
-    busyFor = 1.5;
-    act.t = 0;
-    act.struck = 0;
-    act.way = session.order === 'obey' || session.harl ? 'pain' : null;
-    act.other = session.harl;
-    urge(flow(said_));
+    tellOrder(session, last, who);
   }
   if (what === 'more') {
     said_ = [own('moreSays'), ''];
@@ -9775,16 +9797,7 @@ function go(text) {
     noise(0.25, 0.06, 3500);
   }
   if (before === 'brief') {
-    seat(def.who);
-    man.group.visible = true;
-    cup.userData.given = 0;
-    asking = wayAt = 0;
-    act.way = null;
-    dripped = 0;
-    for (const m of spots_) m.visible = false;
-    said_ = ['', say(`o_${def.id}`)];
-    walk(4);
-    tell(flow([said_[1], say('turns', { n: session.turns }), ...signsOf(session)]));
+    bringIn(def, session);
   }
   if (what === 'say') {
     noise(0.2, 0.05, 2600);
@@ -9918,23 +9931,50 @@ function hear(dt) {
 }
 
 // ---- Steps and pictures ------------------------------------------------------------------------------
+// A beating is heard and seen blow by blow, as the hands move.
+function showBlows() {
+  const hits = act.way === 'pain' ? (act.t > 0.87 ? 2 : act.t > 0.27 ? 1 : 0) : 0;
+  if (hits > act.struck) {
+    act.struck = hits;
+    knock(0.5);
+    man.hit = 1;
+    man.flinch = 1;
+    if (!toned) {
+      shake = 0.12;
+      dripped = Math.min(spots_.length, dripped + 2);
+      spots_.forEach((m, i) => {
+        m.visible = i < dripped;
+      });
+    }
+  }
+}
+
+// Keys while a card lies on the desk: through its choices, or down its text.
+function cardKeys(across, down) {
+  const all = [...$('card-picks').querySelectorAll('button:enabled')];
+  const at = all.indexOf(document.activeElement);
+  const by = across || down;
+  const box = $('card');
+  if (by) {
+    const more = by > 0 ? box.scrollHeight - box.clientHeight - box.scrollTop > 2 : box.scrollTop > 2;
+    if (all.length === 1 && more) box.scrollBy(0, by * box.clientHeight * 0.7);
+    else all[at < 0 ? (by > 0 ? 0 : all.length - 1) : (at + by + all.length) % all.length].focus();
+  }
+  if (wasPressed('action')) {
+    if (at >= 0) all[at].click();
+    else {
+      const more = box.scrollHeight - box.clientHeight - box.scrollTop > 2;
+      if (more) box.scrollBy(0, box.clientHeight * 0.7);
+      else if (all.length === 1) all[0].click();
+      else urge(say('pickFirst'));
+    }
+  }
+}
+
 function update(dt) {
   if (busyFor > 0) {
     busyFor -= dt;
-    const hits = act.way === 'pain' ? (act.t > 0.87 ? 2 : act.t > 0.27 ? 1 : 0) : 0;
-    if (hits > act.struck) {
-      act.struck = hits;
-      knock(0.5);
-      man.hit = 1;
-      man.flinch = 1;
-      if (!toned) {
-        shake = 0.12;
-        dripped = Math.min(spots_.length, dripped + 2);
-        spots_.forEach((m, i) => {
-          m.visible = i < dripped;
-        });
-      }
-    }
+    showBlows();
     if (busyFor <= 0) {
       busyFor = 0;
       paint();
@@ -9945,24 +9985,7 @@ function update(dt) {
   const across = (wasPressed('right') ? 1 : 0) - (wasPressed('left') ? 1 : 0);
   const down = (wasPressed('down') ? 1 : 0) - (wasPressed('up') ? 1 : 0);
   if (shownCard) {
-    const all = [...$('card-picks').querySelectorAll('button:enabled')];
-    const at = all.indexOf(document.activeElement);
-    const by = across || down;
-    const box = $('card');
-    if (by) {
-      const more = by > 0 ? box.scrollHeight - box.clientHeight - box.scrollTop > 2 : box.scrollTop > 2;
-      if (all.length === 1 && more) box.scrollBy(0, by * box.clientHeight * 0.7);
-      else all[at < 0 ? (by > 0 ? 0 : all.length - 1) : (at + by + all.length) % all.length].focus();
-    }
-    if (wasPressed('action')) {
-      if (at >= 0) all[at].click();
-      else {
-        const more = box.scrollHeight - box.clientHeight - box.scrollTop > 2;
-        if (more) box.scrollBy(0, box.clientHeight * 0.7);
-        else if (all.length === 1) all[0].click();
-        else urge(say('pickFirst'));
-      }
-    }
+    cardKeys(across, down);
     return;
   }
   if (across) {
@@ -10019,6 +10042,23 @@ function herald(text, seconds = 4) {
 }
 
 const resting = () => state !== 'playing' || (!!shownCard && busyFor <= 0);
+// The light: a lamp that sways a little when the table is struck, and that goes out during a beating if the pictures are toned down.
+function lightRoom(dt) {
+  const out = toned && act.way === 'pain' && act.t < SECONDS_ ? 0 : 1;
+  dim = calm() ? out : THREE.MathUtils.damp(dim, out, 7, dt);
+  lamp.intensity = ROOMS[dressed].power * (DARK ? 8.5 : 8) * dim * (tale.phase === 'chair' ? 1.5 : 1);
+  back.intensity = (DARK ? 7 : 4) * dim;
+  day.intensity = (DARK ? 0.5 : 2.2) * (0.25 + 0.75 * dim);
+  face_.intensity = (DARK ? 0.6 : 0.35) * dim;
+  hangs.rotation.z = calm() ? 0 : Math.sin(performance.now() / 1300) * 0.006 + man.hit * 0.02;
+}
+
+function moveCup() {
+  const drink = act.way === 'kindness' && act.t < SECONDS_ ? Math.min(1, act.t / 0.8) : (cup.userData.given ?? 0);
+  cup.userData.given = drink;
+  cup.position.set(0.5 - drink * 0.5, TOP, 0.12 - drink * 0.33);
+}
+
 function draw(dt) {
   // The title has the first card ready underneath: it is told when it can be seen.
   if ((untold && state === 'playing') || (sure && state !== 'playing')) {
@@ -10038,17 +10078,8 @@ function draw(dt) {
       ? (aim(dt), { fear: 10, trust: 60, strength: 100, hurt: 0, blows: 0, harl: false, died: false })
       : (aim(dt) ?? { fear: 40, trust: 20, strength: 80, blows: 0, harl: false, died: false });
   moveHands(dt, toned || act.other);
-  // The light: a lamp that sways a little when the table is struck, and that goes out during a beating if the pictures are toned down.
-  const out = toned && act.way === 'pain' && act.t < SECONDS_ ? 0 : 1;
-  dim = calm() ? out : THREE.MathUtils.damp(dim, out, 7, dt);
-  lamp.intensity = ROOMS[dressed].power * (DARK ? 8.5 : 8) * dim * (tale.phase === 'chair' ? 1.5 : 1);
-  back.intensity = (DARK ? 7 : 4) * dim;
-  day.intensity = (DARK ? 0.5 : 2.2) * (0.25 + 0.75 * dim);
-  face_.intensity = (DARK ? 0.6 : 0.35) * dim;
-  hangs.rotation.z = calm() ? 0 : Math.sin(performance.now() / 1300) * 0.006 + man.hit * 0.02;
-  const drink = act.way === 'kindness' && act.t < SECONDS_ ? Math.min(1, act.t / 0.8) : (cup.userData.given ?? 0);
-  cup.userData.given = drink;
-  cup.position.set(0.5 - drink * 0.5, TOP, 0.12 - drink * 0.33);
+  lightRoom(dt);
+  moveCup();
   hands.skin.color.copy(hands.clean).lerp(col('#6d0b0e'), !toned && session.blows ? 0.4 : 0);
   man.group.visible = tale.session !== null && !['night', 'dawn', 'end', 'brief'].includes(tale.phase);
   mine_.visible = !['dawn', 'chair', 'end'].includes(tale.phase);
