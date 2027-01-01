@@ -36,4 +36,6 @@ Node 24 or newer, nothing to install. Edit `src/`, then `npm run build`; `index.
 
 It keeps your story and a log on your computer and sends nothing anywhere.
 
+Help is welcome, also without writing code: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 Licensed under the [MIT licence](LICENSE). The frame around the game (menus, input, loop) grew out of Omarchy's game template, also under the MIT licence, with its own notice in `LICENSE-omarchy`.
