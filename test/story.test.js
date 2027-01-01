@@ -1,6 +1,5 @@
 // The story as moves, the words it needs, and whole acts played by bots of different characters.
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, assert } from '../testlib/soft.js';
 import fs from 'node:fs';
 import {
   CASES,

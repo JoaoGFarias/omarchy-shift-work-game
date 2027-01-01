@@ -1,6 +1,5 @@
 // The rules of the room. The claims the game makes about cruelty are checked here, not only hoped for.
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, assert } from '../testlib/soft.js';
 import {
   MORE,
   WAYS,
