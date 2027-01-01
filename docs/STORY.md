@@ -69,9 +69,9 @@ None is a victory.
 
 ## The Quiet Room
 
-Eleven weeks between the Low Water and the Carrows, when nobody owns the building. You rent your own table. Somebody called the Wren sells lists of names to the Bureau, the Low Water and the Carrows alike, and all three pay you to find out who it is.
+Eleven weeks between the Low Water and the Carrows, when nobody owns the building. You rent your own table. Somebody called the Wren sells news to the Bureau, the Low Water and the Carrows alike, and all three pay you to find out who it is.
 
-The Wren is Tam Orrey, your clerk, at the desk outside your door. The lists are sold to all three, and the money pays for getting the people on them across the bridge before anyone comes. All three asked Tam about you as well, and were told that there was nothing to sell.
+The Wren is Tam Orrey, your clerk, at the desk outside your door. Tam sells each of them the other two, and nothing that is worth a life. The money buys tickets: a copy of every list you have typed goes out as a warning, and the people on it are over the bridge before anyone comes. All three asked Tam about you as well, and were told that there was nothing to sell.
 
 - **Paid.** You tell one of the three. Twelve people on the last list were still at home that night.
 - **The wrong name.** You say it was Dov Hask, the porter.
