@@ -62,6 +62,22 @@ const ROOMS = {
     power: 1.05,
     flag: PALETTE.red,
   },
+  quiet: {
+    wall: blend_(PALETTE.background, PALETTE.foreground, 0.2),
+    low: blend_(PALETTE.background, PALETTE.foreground, 0.1).lerp(col('#000000'), DARK ? 0.25 : 0.12),
+    wood: '#5f4a38',
+    lamp: '#ffe9c4',
+    power: 0.7,
+    flag: PALETTE.foreground,
+  },
+  court: {
+    wall: blend_(PALETTE.background, PALETTE.foreground, DARK ? 0.28 : 0.1),
+    low: blend_(PALETTE.background, '#5a3d28', 0.7),
+    wood: '#7a5a3c',
+    lamp: '#fff8ea',
+    power: 1.15,
+    flag: PALETTE.green,
+  },
 };
 
 let dressed = null;
@@ -152,7 +168,7 @@ function dressRoom(owner) {
   const roof = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 6.4).rotateX(Math.PI / 2), matt(colours.wall));
   roof.position.set(0, 2.9, 0.6);
   group.add(roof);
-  turned(group, metal, 0.95, 0.004, -0.9, 0.13, 0.012); // the drain
+  if (owner !== 'court') turned(group, metal, 0.95, 0.004, -0.9, 0.13, 0.012); // the drain
   // The door, with a small window to the corridor.
   block(group, dark, -1.55, 1.05, -2.57, 1.02, 2.14, 0.06);
   block(group, wood, -1.55, 1.04, -2.54, 0.88, 2.04, 0.06);
@@ -243,6 +259,34 @@ function dressRoom(owner) {
     );
     face.position.set(0.05, 2.38, -2.52);
     group.add(face);
+  }
+  if (owner === 'quiet') {
+    // What is left when everybody has gone: pale squares where flag and clock hung, a shelf of unclaimed boxes, three telephones.
+    const pale = matt(blend_(colours.wall, PALETTE.foreground, 0.14));
+    block(group, pale, 1.05, 1.75, -2.595, 0.8, 1.15, 0.006, false);
+    const ring = new THREE.Mesh(new THREE.CircleGeometry(0.18, 32), pale);
+    ring.position.set(0.05, 2.38, -2.59);
+    group.add(ring);
+    block(group, wood, 1.9, 0.72, -2.35, 1.1, 0.04, 0.34);
+    for (const x of [1.4, 2.4]) block(group, dark, x, 0.36, -2.35, 0.05, 0.72, 0.3);
+    for (const x of [1.55, 1.9, 2.25]) {
+      block(group, dark, x, 0.79, -2.33, 0.2, 0.1, 0.17);
+      block(group, metal, x, 0.875, -2.33, 0.24, 0.035, 0.05);
+      const dial = turned(group, brass, x, 0.79, -2.24, 0.045, 0.012);
+      dial.rotation.x = Math.PI / 2;
+    }
+  }
+  if (owner === 'court') {
+    // The judge's desk behind the witness, the benches, a shelf with one file, and a window where the board was.
+    block(group, wood, 1.15, 0.62, -2.15, 1.9, 1.24, 0.36);
+    block(group, dark, 1.15, 1.26, -2.12, 2.0, 0.05, 0.46);
+    block(group, matt('#efe6cf', 0.6), 1.45, 1.33, -2.1, 0.26, 0.08, 0.19);
+    block(group, matt(colours.flag, 0.9), 1.15, 2.15, -2.58, 0.5, 0.62, 0.02);
+    block(group, brass, 1.15, 2.2, -2.56, 0.05, 0.34, 0.02);
+    block(group, brass, 1.15, 2.33, -2.555, 0.3, 0.03, 0.02);
+    for (const side of [-1, 1]) turned(group, brass, 1.15 + side * 0.14, 2.24, -2.555, 0.06, 0.02, 0.03);
+    block(group, wood, -2.2, 0.44, -1.1, 0.34, 0.05, 1.9);
+    for (const z of [-1.9, -0.3]) block(group, dark, -2.2, 0.21, z, 0.3, 0.42, 0.06);
   }
   if (owner === 'water') {
     const cloth = new THREE.Mesh(
@@ -378,7 +422,8 @@ function dressRoom(owner) {
       turned(group, brass, x, 0.8 + h + 0.03, -2.12, 0.014, 0.06);
     }
   }
-  if (folder) folder.visible = owner !== 'carrow'; // nothing is written down there
+  if (folder) folder.visible = !['carrow', 'court'].includes(owner); // the one writes nothing down, in the other it is not you who writes
+  if (cup) cup.visible = owner !== 'court';
   scene.add(group);
   lamp.color.set(colours.lamp);
   bulb.color.set(colours.lamp);

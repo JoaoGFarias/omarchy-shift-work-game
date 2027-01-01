@@ -12,6 +12,10 @@ const LOOKS = {
   anselm: { skin: '#dcb8a2', hair: '#6d6a66', style: 'crop', cloth: '#4a4552', collar: '#ecebe6', wide: 0.92, brow: '#5f5b56', age: 0.9 },
   jory: { skin: '#d3a88c', hair: '#6b4a2c', style: 'short', cloth: '#6b3f3a', collar: '#d8c9a8', wide: 1.02, brow: '#5a3d25', age: 0.6 },
   wyn: { skin: '#9a6a4c', hair: '#241a16', style: 'bun', cloth: '#3e4a5e', collar: '#e2ddd0', wide: 0.93, brow: '#241a16', age: 0 },
+  dov: { skin: '#b98565', hair: '#3b2f28', style: 'crop', cloth: '#6b4f36', collar: '#a08c6c', wide: 1.2, brow: '#33281f', age: 0.6 },
+  ines: { skin: '#a46d4d', hair: '#201613', style: 'bun', cloth: '#5d4a63', collar: '#dcd3e0', wide: 0.94, brow: '#201613', age: 0.3 },
+  matti: { skin: '#d6a98c', hair: '#c9c6bf', style: 'short', cloth: '#3c4f58', collar: '#9fa9a8', wide: 0.98, brow: '#b0aca4', age: 1 },
+  tam: { skin: '#c59475', hair: '#6e3b22', style: 'short', cloth: '#4d5d49', collar: '#e6e1d2', wide: 0.92, brow: '#5a301c', age: 0 },
   stranger: { skin: '#cfa58b', hair: '#3a3430', style: 'short', cloth: '#2f3238', collar: '#dedbd2', wide: 1, brow: '#322c28', age: 0.4 },
 };
 
@@ -59,9 +63,10 @@ const between = (m, a, b, r) => {
 };
 
 let man = null;
-// In the last chapter someone else sits there and asks: no handcuffs, and the lamp keeps the face dark.
-function seat(id, asks = false) {
-  if (man?.id === id && man.asks === asks) return;
+// In the last chapter someone else sits there and asks: no handcuffs, and the lamp keeps the face dark. In the court nobody
+// across from you wears them either (free).
+function seat(id, asks = false, free = asks) {
+  if (man?.id === id && man.asks === asks && man.free === free) return;
   if (man) scene.remove(man.group);
   const appearance = LOOKS[id];
   const tone = blend_(appearance.skin, PALETTE.foreground, 0.06);
@@ -293,6 +298,7 @@ function seat(id, asks = false) {
   man = {
     id,
     asks,
+    free,
     group,
     chest,
     neck,
@@ -321,6 +327,10 @@ function seat(id, asks = false) {
     dead: 0,
   };
   paintFace(0, false);
+  if (free)
+    group.traverse(o => {
+      if (o.material?.metalness > 0.3) o.visible = false;
+    });
   if (!asks) return;
   const dark = new THREE.MeshBasicMaterial({ color: '#101014' });
   const lit = new Set(
@@ -331,8 +341,7 @@ function seat(id, asks = false) {
     }),
   );
   group.traverse(o => {
-    if (o.material?.metalness > 0.3) o.visible = false;
-    else if (o.isMesh && !lit.has(o) && !chair.children.includes(o)) o.material = dark;
+    if (o.isMesh && !lit.has(o) && !chair.children.includes(o)) o.material = dark;
   });
   for (const o of [...eyes, ...brows, mouth]) o.visible = false;
 }

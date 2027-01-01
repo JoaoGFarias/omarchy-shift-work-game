@@ -37,6 +37,8 @@ window.T = {
   },
   newTale,
   move,
+  movesOf: moves,
+  record,
   reset(seed) {
     if (seed === undefined) return reset();
     tale = newTale(seed);

@@ -19,7 +19,7 @@
   button { font: inherit; padding: 8px 14px; border-radius: 6px; cursor: pointer; background: color-mix(in srgb, var(--foreground) 9%, var(--background)); border: 1px solid; }
   button:disabled { opacity: .5; cursor: default; } [hidden] { display: none !important; }
   .screen h1 { letter-spacing: 6px; margin-bottom: 6px; } .screen h2 { font-size: 15px; font-weight: 400; margin: 18px 0 6px; } .row { display: flex; gap: 10px; margin: 13px 0; } .row .on { outline: 2px solid var(--accent); }
-  #help table { margin: 12px auto; border-spacing: 20px 6px; font-size: 17px; text-align: left; } #chapters button { text-align: left; border-left: 5px solid var(--accent); } #chapters small { display: block; font-size: 14px; }
+  #help table { margin: 12px auto; border-spacing: 20px 6px; font-size: 17px; text-align: left; } #chapters { display: grid; gap: 6px; width: fit-content; max-width: 100%; margin: 0 auto; } #chapters button { text-align: left; border-left: 5px solid var(--accent); } #chapters small { display: block; font-size: 14px; }
   #herald { position: fixed; left: 50%; top: 60px; transform: translateX(-50%); padding: 9px 22px; border-radius: 6px; font-size: 18px; opacity: 0; pointer-events: none; background: var(--background); border: 1px solid; } #herald.show { opacity: 1; }
   #desk { position: fixed; inset: 0; visibility: hidden; font-size: 16px; line-height: 1.42; } .playing #desk { visibility: visible; } #desk p { margin: 0; } #desk h2, #desk h3 { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: 2px; color: var(--soft); }
   #bar { position: absolute; left: 16px; top: 14px; right: calc(var(--side) + 32px); display: flex; flex-wrap: wrap; gap: 8px; } #bar > * { padding: 4px 11px; border-radius: 6px; } #bar > *, #file, #talk { background: color-mix(in srgb, var(--background) 90%, transparent); } #turns.few { color: var(--red-text); font-weight: 700; }
@@ -142,11 +142,15 @@ const PAD = { 2: 'c', 3: 'e', 4: 'i', 8: '?' };      // what a gamepad's other b
 // @include words-water.js
 // @include words-carrow.js
 // @include words-chair.js
+// @include words-quiet.js
+// @include words-trial.js
 // @include shared/words.js
 // @include shared/log.js
 // @include shared/base.js
 // @include shared/aid.js
 // @include session.js
+// @include quiet.js
+// @include trial.js
 // @include story.js
 // @include shared/effects.js
 // @include room.js

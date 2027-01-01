@@ -31,11 +31,12 @@ import {
   turnsOf,
   waysOf,
 } from '../src/story.js';
+import { CLIENTS } from '../src/quiet.js';
 import { WAY_NAMES } from '../src/session.js';
 import { BOTS, bot, measure, playThrough } from '../testlib/bots.js';
 
 const WORDS = new Function(
-  `${['words', 'words-water', 'words-carrow', 'words-chair'].map(f => fs.readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8')).join('\n')}\nreturn WORDS`,
+  `${['words', 'words-water', 'words-carrow', 'words-chair', 'words-quiet', 'words-trial'].map(f => fs.readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8')).join('\n')}\nreturn WORDS`,
 )();
 const CASE_COUNT = CHAPTERS[0].acts.flatMap(a => a.cases).length;
 const go = (t, ...list) => {
@@ -56,10 +57,9 @@ const said = (t, q, answer, way = 'patience') =>
 
 test('every person, question, answer, paper and consequence has its words', () => {
   const need = ['w', 'h', 'd'].flatMap(k => WAY_NAMES.map(w => `${k}_${w}`));
-  for (const c of CHAPTERS) {
+  for (const c of CHAPTERS) need.push(`ch_${c.id}`, `ch_${c.id}Says`);
+  for (const c of CHAPTERS.slice(0, 1)) {
     need.push(
-      `ch_${c.id}`,
-      `ch_${c.id}Says`,
       'chair',
       ...[
         '0',
@@ -125,9 +125,11 @@ test('every person, question, answer, paper and consequence has its words', () =
   }
   for (const [id, c] of Object.entries(CASES)) {
     assert.equal(c.id, id);
-    assert.ok(OWNERS.includes(c.owner) && PEOPLE[c.who]);
-    need.push(`b_${id}`, `o_${id}`);
-    if (c.order) need.push(`k_${id}`);
+    assert.ok([...OWNERS, 'quiet'].includes(c.owner) && PEOPLE[c.who]);
+    // The last client of The Quiet Room is whoever trusts you most, so each of them has the words for it.
+    const any = c.owner === 'quiet' && !c.client;
+    need.push(`o_${id}`, ...(any ? CLIENTS.map(client => `b_${id}_${client}`) : [`b_${id}`]));
+    if (c.order) need.push(...(any ? CLIENTS.map(client => `k_${id}_q_${client}`) : [`k_${id}`]));
     if (c.back) {
       assert.ok(PEOPLE[c.back]);
       need.push(...['fair', 'hurt', 'broken', 'dead'].map(m => `back_${id}_${m}`));
@@ -158,7 +160,9 @@ test('every person, question, answer, paper and consequence has its words', () =
 
 test('the papers say what they said when a game was saved', () => {
   assert.deepEqual(
-    Object.values(CASES).flatMap(c => c.asks.map(a => [a.id, a.proof?.fits ?? '', a.proof?.against ?? ''].join(' '))),
+    Object.values(CASES)
+      .filter(c => c.owner !== 'quiet')
+      .flatMap(c => c.asks.map(a => [a.id, a.proof?.fits ?? '', a.proof?.against ?? ''].join(' '))),
     [
       'from  2',
       'to 0 ',

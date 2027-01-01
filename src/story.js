@@ -17,8 +17,11 @@ import {
   newChair,
   say_,
 } from './session.js';
+import { QUIET_CASES, QUIET_PEOPLE, clientOf, newTrust, offers, sell, settle, tell_, tellings } from './quiet.js';
+import { newTrial, trialMove, trialMoves } from './trial.js';
 
-// Later add-ons put another chapter here, with its own cases and rooms. `needs`: a chapter whose finished story it reads.
+// The chapters on the title screen, each with its own cases and rooms. `needs`: a chapter whose finished story it reads.
+// `trades`: three clients instead of one owner, and what is heard can be sold (quiet.js). `court`: no cases, a trial (trial.js).
 // An act is one owner: their cases, and what can be done with the files the night they leave.
 export const CHAPTERS = [
   {
@@ -29,6 +32,8 @@ export const CHAPTERS = [
       { owner: 'carrow', cases: ['sister', 'accountant', 'brother', 'apprentice'], ends: ['burn', 'keep'] },
     ],
   },
+  { id: 'quiet', trades: true, acts: [{ owner: 'quiet', cases: ['porter', 'exchange', 'bridge', 'assistant'], ends: [] }] },
+  { id: 'transcript', needs: 'base', court: true, acts: [] },
 ];
 export const OWNERS = ['bureau', 'water', 'carrow'];
 // hurt: what somebody did before you. nerves: how fast fear rises. frail: how much more each blow takes. keen: how likely they see through a trick.
@@ -45,6 +50,7 @@ export const PEOPLE = {
   anselm: { age: 51, fear: 55, trust: 15, strength: 62, nerves: 1.4, frail: 1.4, keen: 0.35 },
   jory: { age: 45, fear: 35, trust: 20, strength: 60, hurt: 12, nerves: 0.8, frail: 1.2, keen: 0.3 },
   wyn: { age: 22, fear: 40, trust: 35, strength: 88, nerves: 1.1, frail: 1, keen: 0.85 },
+  ...QUIET_PEOPLE,
 };
 
 // asks: answer 0 is the truth, 1 what the owner wants, 2 the cover story. proof: a paper that fits or contradicts answers.
@@ -200,9 +206,10 @@ export const CASES = {
       { id: 'helped', proof: { against: [2] }, hit: [1, 5, 0] },
     ],
   },
+  ...QUIET_CASES,
 };
 
-const chapterOf = tale => CHAPTERS.find(c => c.id === tale.chapter);
+export const chapterOf = tale => CHAPTERS.find(c => c.id === tale.chapter);
 const casesOf = tale => chapterOf(tale).acts.flatMap(a => a.cases);
 export const caseOf = tale => CASES[casesOf(tale)[tale.at]];
 export const personOf = tale => PEOPLE[caseOf(tale).who];
@@ -218,7 +225,9 @@ export const disobeyed = (def, session) => !!def.spare && session.blows > 0 && s
 export const lied = tale => tale.files.some(file => file.report.some((a, question) => a > 0 && CASES[file.id].asks[question].hit[a] > 0));
 
 // phase: brief (the demand), room (the session), report (what to sign), after (what came of it), night (what to do with the files), dawn (the next owner), chair (you are asked), end.
-export const newTale = (seed, chapter = 'base') => ({
+// In The Quiet Room also trade (what to sell, and to whom) and tell (who the Wren is). The phases of The Transcript are in trial.js.
+// past: the record of the finished story that a later chapter reads.
+export const newTale = (seed, chapter = 'base', past = null) => ({
   chapter,
   seed,
   luck: seed,
@@ -232,6 +241,8 @@ export const newTale = (seed, chapter = 'base') => ({
   ends: [],
   chair: null,
   end: null,
+  ...(chapter === 'quiet' && { trust: newTrust(), news: [], hirer: 'carrow' }),
+  ...(chapter === 'transcript' && { past, trial: newTrial(past), phase: 'open' }),
 });
 
 function roll(tale) {
@@ -251,6 +262,7 @@ export const earlier =
 
 // Every move that is possible now. A move is a short text, so that a story can be saved as a list of them.
 export function moves(tale) {
+  if (tale.trial) return trialMoves(tale);
   const session = tale.session;
   if (['brief', 'after', 'dawn'].includes(tale.phase)) return ['go'];
   if (tale.phase === 'night') return actNow(tale).ends;
@@ -259,6 +271,8 @@ export function moves(tale) {
     return ['0', '1', '2', '-'].filter(k => can[k]).map(k => `say:${k}`);
   }
   if (tale.phase === 'end') return [];
+  if (tale.phase === 'trade') return [...offers(tale.files.at(-1), caseOf(tale)), 'go'];
+  if (tale.phase === 'tell') return tellings(tale);
   if (tale.phase === 'report')
     return [
       ...caseOf(tale).asks.flatMap((_, question) =>
@@ -283,25 +297,17 @@ export function moves(tale) {
 export function move(tale, text) {
   if (!moves(tale).includes(text)) throw Error(`not possible now: ${text}`);
   tale.moves.push(text);
+  if (tale.trial) return trialMove(tale, text);
   const [what, a, b] = text.split(':');
   const question = Number(a);
   const def = caseOf(tale);
   const session = tale.session;
   const luck = () => roll(tale);
-  if (what === 'go') {
-    if (tale.phase === 'brief') {
-      tale.session = newSession({ ...def, turns: turnsOf(tale) }, personOf(tale));
-      tale.phase = 'room';
-    } else if (tale.phase === 'after' && actNow(tale).cases.at(-1) === def.id) tale.phase = 'night';
-    // The next owner has read what the last one thought of you, and thinks the opposite.
-    else if (tale.at + 1 === casesOf(tale).length) {
-      tale.phase = 'chair';
-      tale.chair = newChair(myWays(waysOf(tale)));
-    } else {
-      if (tale.phase === 'dawn') tale.standing = 1 - favour(tale);
-      tale.at++;
-      tale.phase = 'brief';
-    }
+  if (what === 'go') goOn(tale, def);
+  if (what === 'sell') sell(tale, tale.files.at(-1), def, question, b);
+  if (what === 'tell') {
+    tale.end = tell_(tale, a);
+    tale.phase = 'end';
   }
   if (what === 'ask') ask(session, def, personOf(tale), question, b, luck);
   if (what === 'check') check(session, def, question, earlier(tale));
@@ -331,6 +337,38 @@ export function move(tale, text) {
   return session?.last;
 }
 
+// From one part of a story to the next.
+function goOn(tale, def) {
+  if (tale.phase === 'brief') {
+    tale.session = newSession({ ...def, turns: turnsOf(tale) }, personOf(tale));
+    tale.phase = 'room';
+  } else if (tale.trust) goOnQuiet(tale, def);
+  else if (tale.phase === 'after' && actNow(tale).cases.at(-1) === def.id) tale.phase = 'night';
+  // The next owner has read what the last one thought of you, and thinks the opposite.
+  else if (tale.at + 1 === casesOf(tale).length) {
+    tale.phase = 'chair';
+    tale.chair = newChair(myWays(waysOf(tale)));
+  } else {
+    if (tale.phase === 'dawn') tale.standing = 1 - favour(tale);
+    tale.at++;
+    tale.phase = 'brief';
+  }
+}
+
+function goOnQuiet(tale, def) {
+  if (tale.phase === 'trade') {
+    tale.news = settle(tale, tale.files.at(-1), def);
+    tale.at++;
+    tale.phase = 'brief';
+    tale.hirer = clientOf(tale, caseOf(tale));
+    tale.standing = tale.trust[tale.hirer];
+  } else if (def.client) tale.phase = 'trade';
+  else if (tale.files.at(-1).died) {
+    tale.end = 'hollow';
+    tale.phase = 'end';
+  } else tale.phase = 'tell';
+}
+
 // The owner likes to hear what it wants, true or not. It likes an empty line least.
 function sign(tale, def, session) {
   const broke = session.heard.some(entry => entry.sealed && entry.answer === tale.report[entry.q]);
@@ -357,7 +395,9 @@ function sign(tale, def, session) {
     broke,
     hit: def.asks.reduce((sum, x, question) => sum + (session.died && x.dooms !== undefined ? 0 : (x.hit[tale.report[question]] ?? 0)), 0),
     memory: session.died || doomed ? 'dead' : session.blows || session.threats > 1 ? 'hurt' : broke ? 'broken' : 'fair',
+    ...(tale.trust && { sales: [] }),
   });
+  if (tale.trust) tale.trust[tale.hirer] = tale.standing;
   tale.phase = 'after';
 }
 
@@ -400,11 +440,18 @@ function endingOf(tale) {
 export const favour = tale => (tale.standing <= -3 ? 0 : tale.standing < 3 ? 1 : 2);
 
 // Saved games. A save that does not hold up when it is played again is thrown away.
-export const keep = tale => ({ v: 1, chapter: tale.chapter, seed: tale.seed, moves: tale.moves });
+export const keep = tale => ({
+  v: 1,
+  chapter: tale.chapter,
+  seed: tale.seed,
+  moves: tale.moves,
+  ...(tale.past && { past: tale.past }),
+});
+
 export function restore(raw) {
   try {
     if (raw.v !== 1) return null;
-    const t = newTale(raw.seed, raw.chapter);
+    const t = newTale(raw.seed, raw.chapter, raw.past);
     for (const m of raw.moves) move(t, m);
     return t;
   } catch {
@@ -421,8 +468,8 @@ export const record = tale => ({
   moves: tale.moves,
   ends: tale.ends,
   end: tale.end,
-  said: tale.chair.said,
-  told: told(tale),
+  ...(tale.chair && { said: tale.chair.said, told: told(tale) }),
+  ...(tale.trust && { trust: tale.trust }),
   standing: tale.standing,
   files: tale.files.map(file => ({
     ...file,

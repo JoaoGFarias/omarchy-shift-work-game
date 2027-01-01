@@ -1,5 +1,6 @@
 // ---- The game on screen: the file, the talk, the cards, input and sound. The rules are in session.js and story.js. ----
 let tale = newTale(1);
+let chapter = saved.get('chapter', 'base'); // the one that starts when nothing else is chosen
 let wantFresh = false;
 let asking = 0;
 let wayAt = 0;
@@ -77,23 +78,41 @@ function aim(dt) {
 
 // ---- Saving -------------------------------------------------------------------------------------
 // A story that ended where the game used to end goes on from there: it is played again from its moves.
-const oldStory = () => {
+const stories = () => {
+  const all = saved.get('stories', []);
+  return Array.isArray(all) ? all.filter(story => story?.files) : [];
+};
+
+const baseStories = () => stories().filter(story => story.chapter === 'base');
+// Each chapter has a save of its own.
+const stateOf = id => (id === 'base' ? 'state' : `state-${id}`);
+const oldStory = (id = chapter) => {
   if (FIXED_SEED) return null;
-  const now = restore(saved.get('state', null));
-  if (now) return now;
-  const last = saved.get('stories', []);
-  const old = Array.isArray(last) ? restore(last.at(-1)) : null;
+  const now = restore(saved.get(stateOf(id), null));
+  if (now?.chapter === id) return now;
+  if (id !== 'base') return null;
+  const old = restore(baseStories().at(-1));
   return old && old.phase !== 'end' ? old : null;
 };
 
+// The finished story that a chapter needs, or nothing if it needs none.
+const pastFor = id => {
+  const { needs } = CHAPTERS.find(c => c.id === id);
+  return needs ? (baseStories().findLast(story => story.end) ?? null) : null;
+};
+
+const opens = id => !CHAPTERS.find(c => c.id === id).needs || !!pastFor(id);
+
 function save_() {
-  if (!FIXED_SEED && tale.phase !== 'end') saved.set('state', keep(tale));
+  if (!FIXED_SEED && tale.phase !== 'end') saved.set(stateOf(tale.chapter), keep(tale));
 }
 
 function reset() {
+  if (!CHAPTERS.some(c => c.id === chapter)) chapter = 'base';
   const old = wantFresh ? null : oldStory();
   wantFresh = false;
-  tale = old ?? newTale(FIXED_SEED ? _seed : Math.floor(Math.random() * 2 ** 32));
+  if (!opens(chapter)) chapter = 'base';
+  tale = old ?? newTale(FIXED_SEED ? _seed : Math.floor(Math.random() * 2 ** 32), chapter, pastFor(chapter));
   warned = !!old;
   asking = wayAt = 0;
   said_ = ['', ''];
@@ -103,7 +122,8 @@ function reset() {
   dripped = 0;
   for (const m of spots_) m.visible = false;
   dressTitle();
-  if (old && ['room', 'report', 'after', 'chair'].includes(old.phase)) {
+  if (tale.trial) dressRoom('court');
+  else if (old && ['room', 'report', 'after', 'chair'].includes(old.phase)) {
     dressRoom(roomNow());
     seat(old.phase === 'chair' ? askerOf(old) : caseOf(old).who, old.phase === 'chair');
   }
@@ -123,8 +143,14 @@ function dressTitle() {
       const more = document.createElement('small');
       more.className = 'dim';
       b.append(say(`ch_${c.id}`), more);
-      more.textContent = say(`ch_${c.id}Says`);
-      b.onclick = () => startRound();
+      more.textContent = say(opens(c.id) ? `ch_${c.id}Says` : 'ch_needs');
+      b.disabled = !opens(c.id);
+      b.onclick = () => {
+        chapter = c.id;
+        if (!FIXED_SEED) saved.set('chapter', c.id);
+        reset();
+        startRound();
+      };
       return b;
     }),
   );
@@ -215,13 +241,17 @@ const echoOf = question => {
 };
 
 // Some words change with the owner: `pell` is the Director in act one, `pell_water` the chair of the tribunal in act two.
+// In The Quiet Room some change with the client instead: `pell_q_water`.
 const own = (key, gaps) => {
   const { owner } = actNow(tale);
+  const byClient = `${key}_q_${tale.hirer}`;
+  if (tale.hirer && WORDS[LANG][byClient]) return say(byClient, gaps);
   return say(WORDS[LANG][`${key}_${owner}`] ? `${key}_${owner}` : key, gaps);
 };
 
-const actName = () => say(tale.at < 4 ? 'act1' : `act_${actNow(tale).owner}`);
-const roomNow = () =>
+const actName = () => say(tale.chapter === 'base' && tale.at < 4 ? 'act1' : `act_${actNow(tale).owner}`);
+const roomNow = () => (tale.trial ? 'court' : tale.chapter !== 'base' ? actNow(tale).owner : baseRoom());
+const baseRoom = () =>
   state === 'title' && tale.phase === 'brief' && !tale.at
     ? 'bureau'
     : ['dawn', 'chair', 'end'].includes(tale.phase)
@@ -229,6 +259,11 @@ const roomNow = () =>
       : actNow(tale).owner;
 const mark = entry => [say('wayMark', { way: say(`w_${entry.way}`) }), entry.sealed && say('sealedMark')].filter(Boolean).join(' · ');
 function paint() {
+  if (tale.trial) {
+    paintCard();
+    $('desk').classList.toggle('carded', !$('card').hidden);
+    return;
+  }
   const def = caseOf(tale);
   const session = tale.session;
   const inRoom = tale.phase === 'room' && session;
@@ -292,51 +327,59 @@ function choose(question) {
 
 // Cards: everything that isn't the session itself. Each is a title, some text, and choices.
 function cardNow() {
-  const def = caseOf(tale);
+  if (warned && tale.trial) return courtCard();
+  if (warned && tale.trust && ['trade', 'tell', 'end'].includes(tale.phase)) return quietCard();
+  const def = tale.trial ? null : caseOf(tale);
+  if (!warned) return warnCard();
+  return storyCard(def);
+}
+
+const warnCard = () => ({
+  id: 'warn',
+  name: say('warnTitle'),
+  text: ['warn1', 'warn2', 'warn3', 'picsSays'].map(k => say(k).replace(/[{}]/g, '')),
+  picks: [
+    { head: say('pics') },
+    {
+      text: say('picsFull'),
+      on: !toned,
+      act: () => {
+        tone(false);
+        paint();
+      },
+    },
+    {
+      text: say('picsLess'),
+      on: toned,
+      act: () => {
+        tone(true);
+        paint();
+      },
+    },
+    { head: '' },
+    {
+      text: say('agree'),
+      act: () => {
+        warned = true;
+        paint();
+      },
+    },
+  ],
+});
+
+function storyCard(def) {
   const session = tale.session;
   const who = WHO(def.who);
   const caseNumber = tale.at + 1;
   const quiet = { who };
-  if (!warned)
-    return {
-      id: 'warn',
-      name: say('warnTitle'),
-      text: ['warn1', 'warn2', 'warn3', 'picsSays'].map(k => say(k).replace(/[{}]/g, '')),
-      picks: [
-        { head: say('pics') },
-        {
-          text: say('picsFull'),
-          on: !toned,
-          act: () => {
-            tone(false);
-            paint();
-          },
-        },
-        {
-          text: say('picsLess'),
-          on: toned,
-          act: () => {
-            tone(true);
-            paint();
-          },
-        },
-        { head: '' },
-        {
-          text: say('agree'),
-          act: () => {
-            warned = true;
-            paint();
-          },
-        },
-      ],
-    };
   if (tale.phase === 'brief')
     return {
       id: `brief${caseNumber}`,
-      over: `${actName()} · ${say('caseNo', { n: caseNumber, of: 12 })} · ${own('pell')}`,
+      over: `${actName()} · ${say('caseNo', { n: caseNumber, of: chapterOf(tale).acts.flatMap(a => a.cases).length })} · ${own('pell')}`,
       name: say('age', { who, n: PEOPLE[def.who].age, job: say(`j_${def.who}`) }),
       text: [
-        say(`b_${def.id}`),
+        ...(tale.news ?? []).map(({ what, who: client }) => say(`news_${what}`, { who: say(`cl_${client}`) })),
+        say(tale.trust && !def.client ? `b_${def.id}_${tale.hirer}` : `b_${def.id}`),
         ...(def.id === 'witness' ? [say(lied(tale) ? 'wit1' : 'wit0')] : []),
         ...(def.back ? [say(`back_${def.id}_${memoryOf(tale, def.back) ?? 'fair'}`)] : []),
         { list: def.asks.map((_, question) => say(`q_${names(question)}`)), head: say('demand') },
@@ -358,7 +401,7 @@ function cardNow() {
         id: 'order',
         over: own('pell'),
         name: say('phone'),
-        text: [say(`k_${def.id}`)],
+        text: [own(`k_${def.id}`)],
         picks: ['obey', 'refuse', 'stall'].map(k => ({ text: say(k), act: () => go(`order:${k}`) })),
       };
     if (session.turns === 0)
@@ -497,6 +540,188 @@ function cardNow() {
   return null;
 }
 
+// The Quiet Room, when nobody is in the chair: what to sell, whom to tell, and how it ended.
+const clientName = id => say(`cl_${id}`);
+function quietCard() {
+  const def = caseOf(tale);
+  const file = tale.files.at(-1);
+  const can = moves(tale);
+  const goods = choice => {
+    const [, question, to] = choice.split(':');
+    return { question: Number(question), to };
+  };
+  const last = question => file.heard.findLast(x => x.q === question);
+  const harmOf = sale => def.asks[sale.q].sold[sale.to];
+  const toTitle = {
+    text: say('toTitle'),
+    act: () => {
+      reset();
+      show('title');
+    },
+  };
+  if (tale.phase === 'trade') {
+    const asked = [...new Set(can.filter(c => c !== 'go').map(c => goods(c).question))];
+    return {
+      id: `trade${tale.at}`,
+      over: actName(),
+      name: say('tradeTitle'),
+      text: [
+        say(asked.length || file.sales.length ? 'trade1' : 'tradeNone'),
+        ...file.sales.flatMap(sale => [
+          say('withNote', { text: say(`t_${names(sale.q)}`), note: say('tradeDone', { who: clientName(sale.to) }) }),
+          harmOf(sale) ? say(`u_${sale.to}`, { n: harmOf(sale) }) : say('u_none', { who: clientName(sale.to) }),
+        ]),
+      ],
+      picks: [
+        ...asked.flatMap(question => [
+          { head: say('line', { q: say(`q_${names(question)}`), a: say(`a_${names(question)}${last(question).answer}`) }) },
+          ...can
+            .filter(c => c !== 'go' && goods(c).question === question)
+            .map(c => {
+              const text = say('tradeTo', { who: clientName(goods(c).to) });
+              return {
+                line: true,
+                text: sure?.id === c ? sure.text : text,
+                act: () => {
+                  if (again(c, text)) go(c);
+                },
+              };
+            }),
+        ]),
+        { head: '' },
+        { text: say('tradeGo'), act: () => go('go') },
+      ],
+    };
+  }
+  if (tale.phase === 'tell')
+    return {
+      id: 'tell',
+      over: actName(),
+      name: say('tellTitle'),
+      text: [say('tell1'), say('tell2')],
+      picks: can.map(c => {
+        const whom = c.split(':')[1];
+        const text = ['none', 'other'].includes(whom) ? say(`g_${whom}`) : say('g_client', { who: clientName(whom) });
+        return {
+          text: sure?.id === c ? sure.text : text,
+          act: () => {
+            if (again(c, text)) go(c);
+          },
+        };
+      }),
+    };
+  const told_ = tale.moves.at(-1).split(':')[1];
+  return {
+    id: 'end',
+    over: actName(),
+    name: say(`g_${tale.end}Title`),
+    text: [say(`g_${tale.end}`, { who: tale.end === 'paid' ? clientName(told_) : '' }), say(`g_${tale.end}2`), ...accountText(tale.files)],
+    picks: [toTitle],
+  };
+}
+
+// The Transcript: the court, each count, what answers you, the fire, and the verdict.
+const countNow = () => tale.past.files[tale.trial.counts[tale.trial.at]];
+const textOf = (file, question) => say(`a_${file.id}_${CASES[file.id].asks[question].id}${file.report[question]}`);
+function happened(file) {
+  const who = { who: WHO(file.who) };
+  const signed = file.report.flatMap((a, question) => (a > 0 ? [say('hp_false', { text: textOf(file, question) })] : []));
+  const force = file.blows || file.died;
+  return [
+    ...(file.died ? [say('hp_died', who)] : file.memory === 'dead' ? [say('hp_doomed', who)] : []),
+    ...(file.blows ? [say('hp_blows', { ...who, n: file.blows })] : []),
+    ...(file.threats ? [say('hp_threats', { ...who, n: file.threats })] : []),
+    ...(force ? [say(`hp_${file.order ?? 'free'}`)] : []),
+    ...(chargeOf(file) === 'lie' || (file.memory === 'dead' && !file.died) ? signed : []),
+    ...(file.hit && signed.length ? [say('hp_hit', { n: file.hit })] : []),
+    ...(file.broke ? [say('hp_broke')] : []),
+  ];
+}
+
+function answerText(file, entry) {
+  const who = { who: WHO(file.who) };
+  const proof = proofOf(tale.past, file);
+  const shows = ['owned', 'shown', 'caught'].includes(entry.what);
+  const obeyed = entry.say === 'orders' && file.order === 'obey';
+  return [
+    say(obeyed && entry.what === 'owned' ? 'ot_ownedOrders' : `ot_${entry.what}`, who),
+    ...(entry.what === 'shared' && obeyed ? [say('ot_sharedProof')] : []),
+    ...(entry.what === 'open' ? [say('ot_openSays')] : []),
+    ...(shows && proof ? [say(proof === 'witness' ? `wt_${file.who}_${file.memory}` : `${proof}Says`)] : []),
+  ];
+}
+
+function fireText() {
+  const { trial, past } = tale;
+  if (trial.fire !== 'name') return say('vd_silent');
+  if (chain(past, trial)) return say(past.files.some(f => f.who === 'pell' && f.memory === 'dead') ? 'vd_chain_dead' : 'vd_chain');
+  return say(papersLeft(past) ? 'vd_unheard' : 'vd_burnt');
+}
+
+function courtCard() {
+  const { trial, past } = tale;
+  const of = trial.counts.length;
+  const on = { text: say('courtNext'), act: () => go('go') };
+  if (tale.phase === 'open')
+    return {
+      id: 'court',
+      over: say('courtWho'),
+      name: say('courtTitle'),
+      text: [
+        say('court1'),
+        say(`co_${past.end}`),
+        say('court2'),
+        say(papersLeft(past) ? 'courtPapers' : 'courtAsh'),
+        of ? say('court3', { n: of }) : say('courtNone'),
+      ],
+      picks: [{ text: say('courtGo'), act: () => go('go') }],
+    };
+  if (tale.phase === 'fire')
+    return {
+      id: 'fire',
+      over: say('courtWho'),
+      name: say('fireTitle'),
+      text: [say('fire1'), say(heardFire(past) ? 'fireKnow' : 'fireNever')],
+      picks: moves(tale).map(c => ({ text: say(`ca_${c.split(':')[1]}`), act: () => go(c) })),
+    };
+  if (tale.phase === 'end')
+    return {
+      id: 'end',
+      over: say('courtTitle'),
+      name: say(`vd_${tale.end}Title`),
+      text: [
+        say(`vd_${tale.end}`),
+        say(`vd_${tale.end}2`),
+        fireText(),
+        ...(of ? [{ head: say('vd_account') }] : []),
+        ...trial.said.map(entry => ({
+          said: say('vd_line', { who: WHO(past.files[entry.at].who), say: say(`vs_${entry.say}`), what: say(`vw_${entry.what}`) }),
+          false: entry.what === 'caught',
+        })),
+      ],
+      picks: [
+        {
+          text: say('toTitle'),
+          act: () => {
+            reset();
+            show('title');
+          },
+        },
+      ],
+    };
+  const file = countNow();
+  const who = WHO(file.who);
+  if (tale.phase === 'heard')
+    return { id: `heard${trial.at}`, over: who, name: say('saidTitle'), text: answerText(file, trial.said.at(-1)), picks: [on] };
+  return {
+    id: `count${trial.at}`,
+    over: say('countNo', { n: trial.at + 1, of, who, job: say(`j_${file.who}`) }),
+    name: say(`ct_${chargeOf(file)}`, { who }),
+    text: [{ list: happened(file), head: say('happened') }, say(`proof_${proofOf(past, file) ?? 'none'}`, { who })],
+    picks: SAYS.map(k => ({ text: say(`ca_${k}`), act: () => go(`court:${k}`) })),
+  };
+}
+
 // What became of the files, the next owner, the people, and the account that nobody had at the time.
 const actText = () => [own(`e_${tale.ends.at(-1)}`), own('e_door'), ...accountText(actFiles(tale))];
 const truthOf = question =>
@@ -573,7 +798,8 @@ function accountText(files, gave) {
 // Input for a card: with one button Space goes on; with more it chooses nothing until the player has moved to one.
 let shownCard = null;
 let untold = false;
-const beside = () => !!tale.session && ['room', 'report', 'after', 'chair'].includes(tale.phase); // the one across the table stays in view
+const beside = () =>
+  ['count', 'heard'].includes(tale.phase) || (!!tale.session && ['room', 'report', 'after', 'chair'].includes(tale.phase)); // the one across the table stays in view
 function paintCard() {
   const card = cardNow();
   const box = $('card');
@@ -688,9 +914,33 @@ function bringIn(def, session) {
   tell(flow([said_[1], say('turns', { n: session.turns }), ...signsOf(session)]));
 }
 
+// One step of the trial. Whoever can still speak sits across from you; for the others the chair stays empty.
+function goCourt(text) {
+  sure = null;
+  log('info', 'move', text);
+  save_();
+  noise(0.2, 0.05, 2600);
+  seatWitness();
+  if (tale.phase === 'end') {
+    saved.remove(stateOf(tale.chapter));
+    log('info', 'story', { end: tale.end });
+  }
+  paint();
+}
+
+function seatWitness() {
+  const here = ['count', 'heard'].includes(tale.phase) && countNow().memory !== 'dead';
+  if (here) seat(countNow().who, false, true);
+  man.group.visible = here;
+}
+
 function go(text) {
   const before = tale.phase;
   const last = move(tale, text);
+  if (tale.trial) {
+    goCourt(text);
+    return;
+  }
   const session = tale.session;
   const def = caseOf(tale);
   const [what] = text.split(':');
@@ -736,7 +986,7 @@ function go(text) {
     seat(askerOf(tale), true);
     walk(4);
   }
-  if (tale.phase === 'night') man.group.visible = false;
+  if (['night', 'trade', 'tell'].includes(tale.phase)) man.group.visible = false;
   if (tale.phase === 'end') {
     keepStory();
     log('info', 'story', tally(tale));
@@ -749,9 +999,18 @@ function go(text) {
 // A finished story stays, for the chapters that come after.
 function keepStory() {
   if (FIXED_SEED) return;
-  const all = saved.get('stories', []);
-  saved.set('stories', [...(Array.isArray(all) ? all : []), record(tale)].slice(-5));
-  saved.remove('state');
+  const all = [...stories(), record(tale)];
+  // The last five of each chapter: playing one often must not push out the story that another needs.
+  saved.set(
+    'stories',
+    all.filter(story =>
+      all
+        .filter(x => x.chapter === story.chapter)
+        .slice(-5)
+        .includes(story),
+    ),
+  );
+  saved.remove(stateOf(tale.chapter));
 }
 
 const doAsk = () => {
@@ -999,14 +1258,16 @@ function draw(dt) {
   }
   dressRoom(roomNow());
   const session =
-    tale.phase === 'chair'
+    tale.phase === 'chair' || tale.trial
       ? (aim(dt), { fear: 10, trust: 60, strength: 100, hurt: 0, blows: 0, harl: false, died: false })
       : (aim(dt) ?? { fear: 40, trust: 20, strength: 80, blows: 0, harl: false, died: false });
   moveHands(dt, toned || act.other);
   lightRoom(dt);
   moveCup();
   hands.skin.color.copy(hands.clean).lerp(col('#6d0b0e'), !toned && session.blows ? 0.4 : 0);
-  man.group.visible = tale.session !== null && !['night', 'dawn', 'end', 'brief'].includes(tale.phase);
-  mine_.visible = !['dawn', 'chair', 'end'].includes(tale.phase);
+  man.group.visible = tale.trial
+    ? ['count', 'heard'].includes(tale.phase) && countNow().memory !== 'dead'
+    : tale.session !== null && !['night', 'dawn', 'end', 'brief', 'trade', 'tell'].includes(tale.phase);
+  mine_.visible = !tale.trial && !['dawn', 'chair', 'end'].includes(tale.phase);
   if (man.group.visible) livePrisoner(dt, session, toned);
 }
