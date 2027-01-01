@@ -11,12 +11,12 @@ The [story](docs/STORY.md) and the [walkthrough](docs/WALKTHROUGH.md) give every
 ## Install
 
 ```bash
-omarchy games vibes install https://github.com/JoaoGFarias/omarchy-shift-work-game.git
+omarchy games vibes install https://github.com/lantern-row-games/omarchy-shift-work-game.git
 ```
 
 ### Windows, Mac and other Linux
 
-Download [shift-work.zip](https://github.com/JoaoGFarias/omarchy-shift-work-game/releases/latest/download/shift-work.zip), unpack the whole folder, and open `index.html` in it with Chrome, Edge, Chromium or Firefox. It needs no internet connection. It has been tried in Chromium on Linux only.
+Download [shift-work.zip](https://github.com/lantern-row-games/omarchy-shift-work-game/releases/latest/download/shift-work.zip), unpack the whole folder, and open `index.html` in it with Chrome, Edge, Chromium or Firefox. It needs no internet connection. It has been tried in Chromium on Linux only.
 
 ## Playing
 `← →` choose a way to ask, `↑ ↓` what to ask about, `Space` asks. `1`–`7` ask in one way at once. A threat, pain, ending a session and signing a report need a second press, and on a card with a choice nothing is chosen until you move to it. `C` holds the last answer against the file, `E` ends the session. `I` reads out where things stand, `Esc` pauses. Mouse and gamepad work too: A asks, X checks, Y ends, LB reads out. On the title, pause and options screens the stick or the cross goes from button to button, A presses and B goes back. The story is saved after every move. A story from the first version, which ended after act one, goes on into act two.
