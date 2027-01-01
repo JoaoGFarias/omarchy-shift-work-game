@@ -225,6 +225,11 @@ const TABLE =
 const FOLK =
   '{"dov":{"age":44,"fear":40,"trust":20,"strength":85,"nerves":1.1,"frail":1,"keen":0.2},"ines":{"age":36,"fear":30,"trust":10,"strength":75,"nerves":0.9,"frail":1.1,"keen":0.6},"matti":{"age":63,"fear":15,"trust":25,"strength":60,"nerves":0.7,"frail":1.5,"keen":0.4},"tam":{"age":29,"fear":45,"trust":40,"strength":80,"nerves":1.2,"frail":1,"keen":0.8}}';
 
+test('the quiet room begins without trust and without news', () => {
+  const t = newTale(1, 'quiet');
+  assert.deepEqual([t.trust, t.news], [{ bureau: 0, water: 0, carrow: 0 }, []]);
+});
+
 test('nobody can be blamed who is dead, and every case belongs to the quiet room', () => {
   const tale = memory => ({ files: [{ id: 'porter', memory }] });
   const all = CLIENTS.map(client => `tell:${client}`);

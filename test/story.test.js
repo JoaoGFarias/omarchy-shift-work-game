@@ -400,6 +400,9 @@ test('the act ends with the choice about the files, and a record that later chap
   assert.deepEqual(moves(t), []);
   assert.deepEqual([r.v, r.chapter, r.ends, r.files.length], [1, 'base', Array(CHAPTERS[0].acts.length).fill('keep'), CASE_COUNT]);
   assert.deepEqual(r.files[0].asks, ['from', 'to']);
+  // What you said in the chair yourself, which a story of another chapter doesn't have.
+  assert.ok(t.chair.said && r.said === t.chair.said && 'told' in r);
+  assert.ok(!('said' in record(newTale(1, 'quiet'))));
   for (const f of r.files) for (const h of f.heard) assert.equal(h.true, h.answer === 0);
   assert.deepEqual(JSON.parse(JSON.stringify(r)), r);
   assert.equal(
