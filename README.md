@@ -16,6 +16,8 @@ omarchy games vibes install https://github.com/lantern-row-games/omarchy-shift-w
 
 ### Windows, Mac and other Linux
 
+It can't be played on our website, although it would run in any browser: GitHub hosts the site, and its rules limit content that depicts violence. This game shows prisoners being beaten, so it is a download only. [More about that](https://lantern-row-games.github.io/shift-work/#why).
+
 Download [shift-work.zip](https://github.com/lantern-row-games/omarchy-shift-work-game/releases/latest/download/shift-work.zip), unpack the whole folder, and open `index.html` in it with Chrome, Edge, Chromium or Firefox. It needs no internet connection. It has been tried in Chromium on Linux only.
 
 ## Playing
