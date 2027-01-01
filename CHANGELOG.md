@@ -5,3 +5,7 @@ Numbers are MAJOR.MINOR.PATCH. MAJOR: something saved or shared from before no l
 ## Next
 
 - The options and the log say which version this is.
+
+## 1.0.0 (2026-12-31)
+
+- The first version.
