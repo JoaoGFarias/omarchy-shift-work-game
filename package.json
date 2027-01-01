@@ -6,6 +6,7 @@
   "license": "MIT",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "release": "node scripts/release.mjs",
     "test": "node scripts/build.mjs --check && node --test",
     "coverage": "node --test --experimental-test-coverage --test-coverage-include=src/session.js --test-coverage-include=src/story.js --test-coverage-include=src/shared/kit.js --test-coverage-include=src/shared/binds.js --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100",
     "mutation": "bash scripts/mutation.sh",
@@ -15,7 +16,10 @@
   },
   "mutationParts": 2,
   "mutation": {
-    "src/session.js": [ "test/session.test.js", "test/story.test.js" ],
+    "src/session.js": [
+      "test/session.test.js",
+      "test/story.test.js"
+    ],
     "src/story.js": [
       "test/story.test.js"
     ],
