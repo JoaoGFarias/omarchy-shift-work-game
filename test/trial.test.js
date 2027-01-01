@@ -77,6 +77,7 @@ test('people can be asked, papers only if one act was not burned, and the doctor
   const sela = memory => [file({ who: 'sela', memory })];
   assert.equal(proof(dead), 'paper');
   assert.deepEqual([proof(dead, burned), proof(dead, burned, sela('hurt')), proof(dead, burned, sela('dead'))], [null, 'doctor', null]);
+  assert.equal(proof(dead, burned, [file({ who: 'oda' })]), null);
   assert.equal(proof(shot, burned, sela('fair')), null);
   assert.equal(proof(lie, burned, sela('fair')), null);
 });
@@ -131,6 +132,19 @@ test('naming who burned the depot takes having heard it, papers, and being belie
   const knows = id => file({ id, heard: [{ q: 0, answer: 0 }] });
   assert.ok(heardFire(past([knows('director')])) && heardFire(past([knows('sister')])));
   assert.ok(!heardFire(past([knows('guard')])));
+  assert.ok(
+    heardFire(
+      past([
+        file({
+          id: 'sister',
+          heard: [
+            { q: 1, answer: 1 },
+            { q: 0, answer: 0 },
+          ],
+        }),
+      ]),
+    ),
+  );
   assert.ok(
     !heardFire(
       past([
@@ -214,6 +228,6 @@ test('a real finished story can be tried, saved halfway and ended in any way', (
     }
   assert.ok(ends.size >= 3, [...ends].join());
   const chapter = CHAPTERS.find(c => c.id === 'transcript');
-  assert.deepEqual([chapter.needs, chapter.court], ['base', true]);
+  assert.equal(chapter.needs, 'base');
   assert.equal(restore({ v: 1, chapter: 'transcript', seed: 1, moves: [] }), null);
 });

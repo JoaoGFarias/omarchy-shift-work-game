@@ -4,6 +4,10 @@ Numbers are MAJOR.MINOR.PATCH. MAJOR: something saved or shared from before no l
 
 ## Next
 
+- **The Quiet Room**, a new chapter: no owner, three clients, four cases. What you hear can be sold. Five endings.
+- **The Transcript**, a new chapter: a court asks about your last finished story. It opens when you have finished one. Five verdicts.
+- Each chapter has a save of its own, and the last five finished stories of each are kept.
+- The boatman in act three is called Jem Orrin now, because the clerk in the new chapter has his old name.
 - The options and the log say which version this is.
 
 ## 1.0.0 (2026-12-31)

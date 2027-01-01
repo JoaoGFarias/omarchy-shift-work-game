@@ -1,6 +1,6 @@
 # Shift Work
 
-A dark story game for adults, for Omarchy's Game Vibes. One building, three owners in ten years. You ask the questions there, whoever owns it. Three acts, twelve cases, and a last chapter with five endings. People you meet come back, and remember what you did. The design, and two add-ons that are not built, are in [PLAN.md](PLAN.md).
+A dark story game for adults, for Omarchy's Game Vibes. One building, three owners in ten years. You ask the questions there, whoever owns it. Three acts, twelve cases, and a last chapter with five endings. People you meet come back, and remember what you did. Two more chapters come with it: **The Quiet Room**, eleven weeks with three clients and something to sell, and **The Transcript**, where a court asks about the story you played. The design is in [PLAN.md](PLAN.md).
 
 ![The interrogation room](screenshot.png)
 
@@ -32,8 +32,8 @@ Every key and every gamepad button can be changed, in the options (`O`) under Co
 ## Working on it
 Node 24 or newer, nothing to install. Edit `src/`, then `npm run build`; `index.html` is the result.
 
-- `src/session.js`: the rules of one session. `src/story.js`: people, cases and acts as data, the story as a list of moves, the endings, saving, and the record of a finished story.
-- `src/room.js`, `src/prisoner.js`, `src/game.js`: the picture, the sound and the desk. `src/words*.js`: every word, one file for act one and what all acts share, and one each for acts two and three and the last chapter.
+- `src/session.js`: the rules of one session. `src/story.js`: people, cases and acts as data, the story as a list of moves, the endings, saving, and the record of a finished story. `src/quiet.js` and `src/trial.js`: what is different in the two chapters after it.
+- `src/room.js`, `src/prisoner.js`, `src/game.js`: the picture, the sound and the desk. `src/words*.js`: every word, one file for act one and what all acts share, and one each for acts two and three, the last chapter, and the two chapters after it.
 - `npm test`, `npm run coverage`, `npm run browser` (needs `playwright-cli`). `testlib/bots.js` plays the whole story in ten ways and reaches every ending; the tests hold the game to its claim that patience finds more truth and cruelty does not.
 
 It keeps your story and a log on your computer and sends nothing anywhere.

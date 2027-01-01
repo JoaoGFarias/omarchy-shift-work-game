@@ -8,14 +8,17 @@
 | --- | --- |
 | `src/session.js` | One session: the seven ways, answers, checks, orders, and your own turn in the chair |
 | `src/story.js` | People, cases, owners and acts as data, the story as a list of moves, the report, endings, saving, the record of a finished story |
+| `src/quiet.js` | The Quiet Room: clients, trust, selling, who is told |
+| `src/trial.js` | The Transcript: charges, proof, verdicts |
 | `src/room.js` | The room in 3D, one look per owner |
 | `src/prisoner.js` | The person in the chair |
 | `src/game.js` | The desk: input, cards, file, report, sound |
 | `src/words.js` | Act one and what all acts share |
 | `src/words-water.js`, `words-carrow.js`, `words-chair.js` | Acts two and three, and the last chapter |
+| `src/words-quiet.js`, `words-trial.js` | The two chapters after the base game |
 | `src/page.html` | The page and its styles |
 
-`session.js` and `story.js` draw nothing.
+`session.js`, `story.js`, `quiet.js` and `trial.js` draw nothing.
 
 ## The shared frame
 
@@ -35,17 +38,17 @@
 
 A story is a seed and a list of moves. Playing the moves again gives the same story. `move` in `story.js` applies one and `moves` lists what is possible now.
 
-Saves are in the browser's storage under `omarchy-game:shift-work:`. `story` is written after every move; a save that does not replay is thrown away. `stories` keeps a record of finished stories: what was said, how, whether it was true, what was signed. `pictures` holds the full or toned down choice. The shared frame keeps language, comfort, sound, keys and a log.
+Saves are in the browser's storage under `omarchy-game:shift-work:`. `state` is written after every move, `state-quiet` and `state-transcript` for the other two chapters; a save that does not replay is thrown away. `stories` keeps a record of finished stories: what was said, how, whether it was true, what was signed. `pictures` holds the full or toned down choice. The shared frame keeps language, comfort, sound, keys and a log.
 
 ## Adding content
 
 - **A case**: an entry in `CASES` and `PEOPLE` in `src/story.js`, listed in an act in `CHAPTERS`. Its words use keys made from the ids: `q_` question, `a_` answers 0 to 2, `c_` outcomes, `f_` paper, `b_` demand, `o_` first sight, `m_` memory.
-- **A chapter**: another entry in `CHAPTERS`. [PLAN.md](../PLAN.md) describes two that are not built.
+- **A chapter**: another entry in `CHAPTERS`. `needs` names a chapter whose last finished story it reads.
 
 ## Tests
 
 - `npm test`: checks that `index.html` is up to date, then unit tests. `testlib/bots.js` plays the whole story in ten ways and reaches every ending. The tests check that patience finds more truth and cruelty does not.
-- `npm run coverage`: 100% of lines, branches and functions of `session.js`, `story.js` and two shared files.
+- `npm run coverage`: 100% of lines, branches and functions of `session.js`, `story.js`, `quiet.js`, `trial.js` and two shared files.
 - `npm run mutation`: fails if a change to the rules goes unnoticed. Needs Node 24 or newer.
 - `npm run browser`: plays in a headless browser. Needs `playwright-cli`.
 

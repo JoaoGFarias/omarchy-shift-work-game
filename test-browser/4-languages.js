@@ -22,6 +22,8 @@ async () => {
     range.selectNodeContents(e);
     return new Set([...range.getClientRects()].filter(r => r.width).map(r => Math.round(r.bottom / 8))).size;
   };
+  // Two texts, one under the other, in one button: two lines are right.
+  const layers = e => [...e.children].some(c => getComputedStyle(c).display === 'block');
   const seen = (id, box) => {
     if (!box.getClientRects().length) errs.push(`${id} doesn't show`);
     for (const e of [box, ...box.querySelectorAll('button, p, h1, h2, h3, td, li, .row > span, #bar > *')])
@@ -34,40 +36,50 @@ async () => {
       errs.push(`${id} is ${Math.round(r.height)} high, more than the window`);
     if (now === 'zh')
       for (const e of box.querySelectorAll('h1, button, td.key, .row > span'))
-        if (e.getClientRects().length && [...e.textContent.trim()].length <= 8 && lines(e) > 1)
+        if (e.getClientRects().length && !layers(e) && [...e.textContent.trim()].length <= 8 && lines(e) > 1)
           errs.push(`${id}: "${short(e)}" is squeezed onto ${lines(e)} lines`);
     if (/\{|undefined|NaN/.test(text)) errs.push(`${id}: ${text.match(/.{0,20}(\{|undefined|NaN).{0,20}/)[0]}`);
     if (now === 'en') said[id] = text;
     else if (now && said[id] === text) errs.push(`${id} is still in English`);
   };
-  // The whole act, with every card on the way, the same for each language.
-  T.show('playing');
-  T.reset(7);
-  const ways = ['patience', 'bargain', 'threat', 'pain', 'kindness', 'trick', 'pressure'];
-  let n = 0;
-  for (let step = 0; step < 700; step++) {
-    T.tick(400);
-    await wait(5);
-    if (T.busy) {
+  // All three chapters, with every card on the way, the same for each language. The court hears the story just played.
+  const WAYS = ['patience', 'bargain', 'threat', 'pain', 'kindness', 'trick', 'pressure'];
+  let past;
+  for (const chapter of ['base', 'quiet', 'transcript']) {
+    T.show('playing');
+    T.reset(7, chapter, past);
+    let n = 0;
+    for (let step = 0; step < 700; step++) {
       T.tick(400);
-    }
-    const s = T.tale.session;
-    const room = !T.card;
-    if (room) {
-      for (const id of ['bar', 'file', 'talk']) {
-        const box = document.getElementById(id);
-        const r = box.getBoundingClientRect();
-        if (r.bottom > innerHeight + 1 || r.top < -1) errs.push(`${id} is outside`);
-        seen(`room ${step} ${id}`, box);
+      await wait(5);
+      if (T.busy) {
+        T.tick(400);
       }
-    } else seen(`card ${step}`, $('card'));
-    if (T.tale.phase === 'end') break;
-    const can = T.moves();
-    const asks = can.filter(m => m.startsWith('ask'));
-    const checks = can.filter(m => m.startsWith('check'));
-    T.go(asks.length ? (checks[0] ?? `ask:${n++ % (asks.length / 7)}:${ways[n % 7]}`) : can.includes('sign') ? 'sign' : can[0]);
+      const s = T.tale.session;
+      const room = !T.card;
+      if (room) {
+        for (const id of ['bar', 'file', 'talk']) {
+          const box = document.getElementById(id);
+          const r = box.getBoundingClientRect();
+          if (r.bottom > innerHeight + 1 || r.top < -1) errs.push(`${id} is outside`);
+          seen(`${chapter} room ${step} ${id}`, box);
+        }
+      } else seen(`${chapter} card ${step}`, $('card'));
+      if (T.tale.phase === 'end') break;
+      const can = T.moves();
+      const asks = can.filter(m => m.startsWith('ask'));
+      const checks = can.filter(m => m.startsWith('check'));
+      T.go(
+        asks.length
+          ? (checks[0] ?? `ask:${n++ % (asks.length / 7)}:${WAYS[n % 7]}`)
+          : can.includes('sign')
+            ? 'sign'
+            : can[step % can.length],
+      );
+    }
+    if (T.tale.phase !== 'end') errs.push(`${chapter} is stuck at ${T.card}`);
+    past ??= T.record(T.tale);
   }
-  if (T.tale.phase !== 'end') errs.push(`stuck at ${T.card}`);
   for (const id of ['title', 'options', 'paused', 'help']) {
     if (id === 'options') $('to-options').click();
     else T.show(id);

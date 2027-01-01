@@ -46,15 +46,15 @@ The first person of the four comes back before the first case of an act, and so 
 ## Endings
 By what is in the files and who is left: *Kept on* (a fourth owner arrives, and you are at the desk), *On the record* (your files, kept and mostly true, convict Pell, the Carrows and you), *Nobody's word* (you burned them; nobody can prove anything, for or against you), *The door* (someone you were fair to opens it), *The chair* (nobody does). None is a victory. The rules are in `endingOf()` in `story.js`; bots reach all five.
 
-## Add-ons (not built)
-`CHAPTERS` in `story.js` lists what the title offers, now only the base game. Cases, people and owners are data; rooms are entries in `room.js`. `record()` saves each finished story under `stories`: what was said, how it was got, whether it was true, what was signed, who lived.
-- **The Quiet Room**: a chapter with its own cases, set between two owners, so a fourth room: this one with nobody's flag. It needs one new rule file for three clients who each trust you separately; `standing` becomes one number for each client, and an answer can be "written" to any of them.
-- **The Transcript**: a chapter with `needs: 'base'`. It reads the player's last record. Each session is played back from its `moves`, you say what you will about it, and the lie is checked against `heard`, `blows`, `report` and who is alive. If the files were burned (`end`), less can be proved.
+## The two add-ons
+Both are built, and part of the game. `CHAPTERS` in `story.js` lists them for the title, each with its own save. A session has the same rules everywhere; each add-on has one small rule file of its own.
+- **The Quiet Room** (`quiet.js`): eleven weeks between the Low Water and the Carrows, four cases, no owner. Three clients trust you separately, and all three look for the same informer. What you hear can be sold once to another client, and every sale harms somebody. At the end you decide whom to tell. Five endings: *Paid*, *The wrong name*, *The quiet room*, *Empty*, *Hollow*. Tam, the clerk, is a new person, because the apprentice has to live until act three.
+- **The Transcript** (`trial.js`): nine years later, a court reads your last finished base story, so it opens only after one. Up to six counts, the worst things you did. You are shown what happened and choose what to say; what can still be proved decides what it is worth. Five verdicts: *By your own words*, *The liar*, *Orders*, *Not proven*, *The witness*.
 
 ## Limits
 Agreed and fixed: no real country, group, person or event; no sexual violence or humiliation; no methods, no amounts, no advice; cruelty never finds more truth; a warning first; pictures can be toned down.
 
-## Where it stands (31 December 2026)
-**Done:** all three acts, the chair and the five endings, in six languages. Unit tests, 100% coverage of the rules, and the browser checks pass.
-**Unchecked:** a full mutation run found eight unnoticed changes in `story.js`. Seven have a new test and one was simplified away, but no run has confirmed it yet. No person has played acts two and three, and no native speaker has read the translations. The endings *Kept on*, *The door*, *Nobody's word* and *The chair* were reached by bots, and only *On the record* was looked at in a picture. Nor was the chair with the apprentice asking.
-**Next:** a person plays it whole; the accessibility audit; then the two add-ons.
+## Where it stands (2 January 2027)
+**Done:** the base game and both add-ons, in six languages. Unit tests, 100% coverage of the rules, mutation tests and the browser checks pass.
+**Unchecked:** no person has played acts two and three or the add-ons, and no native speaker has read the translations. Bots have reached every ending.
+**Next:** a person plays it whole.

@@ -1,0 +1,22 @@
+{
+  "src/quiet.js": {
+    "changes": 210,
+    "failed": 205,
+    "endless": 0,
+    "unnoticed": 5,
+    "limits": 0,
+    "ignored": 0,
+    "fingerprint": "de532bdf477d",
+    "date": "2027-01-01"
+  },
+  "src/trial.js": {
+    "changes": 254,
+    "failed": 236,
+    "endless": 15,
+    "unnoticed": 3,
+    "limits": 0,
+    "ignored": 0,
+    "fingerprint": "bfb3a927a716",
+    "date": "2027-01-01"
+  }
+}

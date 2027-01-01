@@ -20,7 +20,7 @@ export function proofOf(past, file) {
   const charge = chargeOf(file);
   if (['blows', 'threat', 'word'].includes(charge)) return 'witness';
   if (papersLeft(past)) return 'paper';
-  return charge === 'death' && file.died && past.files.some(f => f.who === 'sela' && f.memory !== 'dead') ? 'doctor' : null;
+  return file.died && past.files.some(f => f.who === 'sela' && f.memory !== 'dead') ? 'doctor' : null;
 }
 
 // The worst counts, in the order in which they happened.

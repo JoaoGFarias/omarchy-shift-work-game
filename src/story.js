@@ -21,7 +21,7 @@ import { QUIET_CASES, QUIET_PEOPLE, clientOf, newTrust, offers, sell, settle, te
 import { newTrial, trialMove, trialMoves } from './trial.js';
 
 // The chapters on the title screen, each with its own cases and rooms. `needs`: a chapter whose finished story it reads.
-// `trades`: three clients instead of one owner, and what is heard can be sold (quiet.js). `court`: no cases, a trial (trial.js).
+// The second is played by the rules in quiet.js too; the third has no cases but a trial: trial.js.
 // An act is one owner: their cases, and what can be done with the files the night they leave.
 export const CHAPTERS = [
   {
@@ -32,8 +32,8 @@ export const CHAPTERS = [
       { owner: 'carrow', cases: ['sister', 'accountant', 'brother', 'apprentice'], ends: ['burn', 'keep'] },
     ],
   },
-  { id: 'quiet', trades: true, acts: [{ owner: 'quiet', cases: ['porter', 'exchange', 'bridge', 'assistant'], ends: [] }] },
-  { id: 'transcript', needs: 'base', court: true, acts: [] },
+  { id: 'quiet', acts: [{ owner: 'quiet', cases: ['porter', 'exchange', 'bridge', 'assistant'], ends: [] }] },
+  { id: 'transcript', needs: 'base', acts: [] },
 ];
 export const OWNERS = ['bureau', 'water', 'carrow'];
 // hurt: what somebody did before you. nerves: how fast fear rises. frail: how much more each blow takes. keen: how likely they see through a trick.

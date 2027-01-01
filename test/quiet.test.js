@@ -2,7 +2,18 @@
 import { test, assert } from '../testlib/soft.js';
 import fs from 'node:fs';
 import { CASES, actNow, caseOf, favour, keep, move, moves, newTale, record, restore, tally } from '../src/story.js';
-import { BELIEVED, CLIENTS, FALSE_SALE, QUIET_CASES, QUIET_ENDINGS, QUIET_PEOPLE, SALE, clientOf, mostTrusting } from '../src/quiet.js';
+import {
+  BELIEVED,
+  CLIENTS,
+  FALSE_SALE,
+  QUIET_CASES,
+  QUIET_ENDINGS,
+  QUIET_PEOPLE,
+  SALE,
+  clientOf,
+  mostTrusting,
+  tellings,
+} from '../src/quiet.js';
 
 const WORDS = new Function(
   `${['words', 'words-water', 'words-carrow', 'words-chair', 'words-quiet', 'words-trial'].map(f => fs.readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8')).join('\n')}\nreturn WORDS`,
@@ -213,3 +224,11 @@ const TABLE =
   '[["porter",8,null,"carrow",[{"id":"carries","proof":{"against":[2]},"hit":[2,1,0],"sold":{"bureau":3,"water":1}},{"id":"from","proof":{"fits":[0],"against":[2]},"hit":[0,2,0],"sold":{"bureau":1}},{"id":"to","proof":{"fits":[0]},"hit":[1,1,0],"sold":{"water":1,"bureau":2}}]],["exchange",9,null,"bureau",[{"id":"calls","proof":{"fits":[0],"against":[1]},"hit":[0,3,0],"sold":{"water":0,"carrow":2}},{"id":"line","proof":{"fits":[0],"against":[2]},"hit":[0,5,0],"sold":{"carrow":1}},{"id":"warned","echo":{"id":"porter","q":0},"hit":[4,2,0],"sold":{"water":1,"carrow":6}}]],["bridge",9,4,"water",[{"id":"crossed","proof":{"against":[2]},"echo":{"id":"porter","q":2},"hit":[1,2,0],"sold":{"bureau":9,"carrow":4}},{"id":"paid","proof":{"fits":[0]},"hit":[0,1,0],"sold":{"bureau":0,"carrow":1}},{"id":"wren","echo":{"id":"porter","q":1},"hit":[0,1,0],"sold":{"bureau":1,"carrow":1}}]],["assistant",9,3,null,[{"id":"lists","proof":{"fits":[0],"against":[2]},"echo":{"id":"bridge","q":2},"hit":[0,0,0]},{"id":"money","echo":{"id":"bridge","q":1},"hit":[0,0,0]},{"id":"you","hit":[0,0,0]}]]]';
 const FOLK =
   '{"dov":{"age":44,"fear":40,"trust":20,"strength":85,"nerves":1.1,"frail":1,"keen":0.2},"ines":{"age":36,"fear":30,"trust":10,"strength":75,"nerves":0.9,"frail":1.1,"keen":0.6},"matti":{"age":63,"fear":15,"trust":25,"strength":60,"nerves":0.7,"frail":1.5,"keen":0.4},"tam":{"age":29,"fear":45,"trust":40,"strength":80,"nerves":1.2,"frail":1,"keen":0.8}}';
+
+test('nobody can be blamed who is dead, and every case belongs to the quiet room', () => {
+  const tale = memory => ({ files: [{ id: 'porter', memory }] });
+  const all = CLIENTS.map(client => `tell:${client}`);
+  assert.deepEqual(tellings(tale('fair')), ['tell:none', 'tell:other', ...all]);
+  assert.deepEqual(tellings(tale('dead')), ['tell:none', ...all]);
+  assert.deepEqual([...new Set(Object.values(QUIET_CASES).map(c => c.owner))], ['quiet']);
+});

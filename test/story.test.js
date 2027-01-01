@@ -55,6 +55,13 @@ const inRoom = (at = 0, more = {}) => {
 const said = (t, q, answer, way = 'patience') =>
   t.session.heard.push({ q, answer, way, hurt: false, sealed: way === 'bargain', checked: null });
 
+test('only the base game ends its acts with papers to burn, and the court has no cases', () => {
+  assert.deepEqual(
+    CHAPTERS.map(c => [c.id, ...c.acts.map(a => a.ends.length)]),
+    [['base', 2, 3, 2], ['quiet', 0], ['transcript']],
+  );
+});
+
 test('every person, question, answer, paper and consequence has its words', () => {
   const need = ['w', 'h', 'd'].flatMap(k => WAY_NAMES.map(w => `${k}_${w}`));
   for (const c of CHAPTERS) need.push(`ch_${c.id}`, `ch_${c.id}Says`);

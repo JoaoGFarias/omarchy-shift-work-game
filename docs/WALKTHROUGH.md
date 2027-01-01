@@ -105,6 +105,33 @@ To keep files unfound, give them to the tribunal or, if you kept them, do not sa
 
 In the chair the ways are yours, spread over 8 turns. Silence needs strength, a cover story needs fear and hurt below 70, and the truth needs you not too broken. So the gentler you were, the more you can still choose.
 
+## The Quiet Room
+
+| Case | Hired by | Turns | Force is asked for | The paper helps with | True answers |
+| --- | --- | --- | --- | --- | --- |
+| Dov | Osric Carrow | 8 | | parcels, giver, destination | lists of names; your own corridor; the bridge |
+| Ines | Colonel Voss | 9 | | who rings, the line | all three ring; the line ends in your building; the Wren warns people |
+| Matti | Edda Lorne | 9 | after 4 | who crossed, who paid | families, forty-one people |
+| Tam | whoever trusts you most | 9 | after 3 | the lists | Tam is the Wren, and did not sell you |
+
+After each of the first three cases, anything you heard last about a question can be sold once to a client who did not hire you: +2 trust with the buyer. If it was false, that client takes 3 off. If it was true and your report says the same, your own client takes 1 off. Each sale harms people.
+
+1. **Hollow**: Tam dies in the session.
+2. **Paid**: you tell a client that it was Tam. Tam dies, and the twelve people on the last list are found.
+3. **The wrong name**: you say it was Dov, if he lives.
+4. **The quiet room**: you say there never was a Wren, and one client trusts you with at least 3.
+5. **Empty**: you say it, and nobody trusts you that far.
+
+## The Transcript
+
+It reads your last finished story of the base game. Each prisoner can give one count, the worst thing in it: a death, blows, a signed lie that harmed, more than one threat, or a broken promise. The worst six are heard.
+
+- Blows, threats and broken promises are proved by the prisoner. A death or a lie is proved by your files, unless you burned them after every act. Without files, Sela can speak about someone who died in the room, if she is alive.
+- **Tell them what happened** always counts as your own words. **You do not remember** is shown to be false if there is proof, and **it did not happen** is then a lie. **You had orders** works when you obeyed one and the files show it.
+- Caught in two lies, you are **the liar**, and nobody believes you about the fire either.
+- Two or more counts that were orders, and at least as many as you owned up to: **Orders**. More that nobody can prove than anything else: **Not proven**. No counts at all: **The witness**. Otherwise **By your own words**.
+- Naming who had the depot burned convicts them too, if you heard it from Pell or Nell, files exist, and you are still believed.
+
 ## Options
 
 Before the start choose full pictures or toned down. Toned down shows no blood or bruises.

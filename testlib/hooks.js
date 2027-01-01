@@ -39,9 +39,9 @@ window.T = {
   move,
   movesOf: moves,
   record,
-  reset(seed) {
+  reset(seed, chapter, past) {
     if (seed === undefined) return reset();
-    tale = newTale(seed);
+    tale = newTale(seed, chapter, past);
     warned = true;
     paint();
   },
