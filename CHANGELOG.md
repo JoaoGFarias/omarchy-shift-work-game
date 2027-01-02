@@ -4,6 +4,8 @@ Numbers are MAJOR.MINOR.PATCH. MAJOR: something saved or shared from before no l
 
 ## Next
 
+## 1.2.0 (2027-01-02)
+
 - Jory Carrow comes with one eye swollen shut, as the text says. Nine years later in the court it has healed.
 - Everybody in all three chapters has a body, a face, hair, clothes and a way of sitting of their own. In the court they have grown older.
 - Each of the fifteen endings shows a last picture of the room before the words. Any main key or a click goes on. With less motion it stands still.
