@@ -45,7 +45,7 @@ Osric Carrow, 63, owns the building now. Nothing is written down. Wyn Tallis, 22
 | The driver's sister | Nell Harrow, lock keeper | Her brother carried the oil. His pay slip is sewn into her coat. The bread queue already knows |
 | The accountant | Anselm Pike | The books show the whole depot bought from Pell. His copy is at the station under your name. The house pays judge, harbour office, newspapers, and you |
 | The boss's brother | Jory Carrow | Osric beat him. Jory has been paying the carters and their widows. He means to tell the commissioner everything |
-| The apprentice | Wyn Tallis | Wyn warned the doctor. She has learned that pain gets what makes it stop and time gets the truth. A boatman, Tam Orrey, helped |
+| The apprentice | Wyn Tallis | Wyn warned the doctor. She has learned that pain gets what makes it stop and time gets the truth. A boatman, Jem Orrin, helped |
 
 In the tenth year a commissioner is coming from the capital. You keep the exercise books you wrote at home, or burn them.
 
