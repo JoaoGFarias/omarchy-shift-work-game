@@ -20,13 +20,13 @@
     "date": "2027-01-01"
   },
   "src/looks.js": {
-    "changes": 114,
-    "failed": 114,
+    "changes": 126,
+    "failed": 126,
     "endless": 0,
     "unnoticed": 0,
     "limits": 0,
     "ignored": 0,
-    "fingerprint": "379d36abc9c3",
+    "fingerprint": "3f943c7a0e49",
     "date": "2027-01-02"
   }
 }

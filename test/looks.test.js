@@ -2,7 +2,7 @@
 import { test, assert } from '../testlib/soft.js';
 import { LOOKS } from '../src/people.js';
 import { CALM_SECONDS, CLOSINGS, CLOSING_SECONDS, SKIP_AFTER } from '../src/closing.js';
-import { apart, closingOf, colourGap, older, yearsSince } from '../src/looks.js';
+import { apart, closingOf, colourGap, injuries, older, yearsSince } from '../src/looks.js';
 import { ENDINGS, PEOPLE } from '../src/story.js';
 import { VERDICTS } from '../src/trial.js';
 
@@ -136,6 +136,22 @@ test('the years make the same person older, and nothing else', () => {
       [7, 16],
       [0, 9],
     ],
+  );
+});
+
+test('a blow shows, one from before you shuts an eye, and the years heal it', () => {
+  const calm = { blows: 0, harl: false };
+  assert.deepEqual(injuries(calm, PEOPLE.ilen), { wounds: 0, shut: false });
+  assert.deepEqual(injuries({ blows: 2, harl: false }, PEOPLE.ilen, 0), { wounds: 2, shut: false });
+  assert.deepEqual(injuries({ blows: 1, harl: true }, PEOPLE.ilen, 0), { wounds: 3, shut: false });
+  assert.deepEqual(injuries(calm, PEOPLE.jory), { wounds: 1, shut: true });
+  assert.deepEqual(injuries({ blows: 1, harl: true }, PEOPLE.jory, 0), { wounds: 4, shut: true });
+  assert.deepEqual(injuries(calm, PEOPLE.jory, yearsSince(2, 'court')), { wounds: 0, shut: false });
+  assert.deepEqual(injuries(calm, undefined, 0), { wounds: 0, shut: false });
+  // Jory is the only one who comes like that.
+  assert.deepEqual(
+    Object.keys(PEOPLE).filter(who => injuries(calm, PEOPLE[who]).shut),
+    ['jory'],
   );
 });
 

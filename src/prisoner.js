@@ -903,11 +903,14 @@ function livePrisoner(dt, session, less, sitter = man) {
   sitter.head.rotation.x = -weak * 0.05 + shake_ * 4;
   const wide =
     clamp(0.6 + now.fear * 0.62 - weak * 0.45 - shy * 0.9 - hit * 0.9, 0.04, 1.3) * (sitter.blink < 0 ? 0.05 : 1) * (1 - dead * 0.75);
-  const swollen = sitter.wounds > 1 ? 0.45 : 1;
+  const { wounds, shut } = injuries(session, PEOPLE[sitter.id], sitter.years);
+  const swollen = shut ? 0 : sitter.wounds > 1 ? 0.45 : 1;
   sitter.lids.forEach(([top, low], i) => {
     const o = wide * (i ? swollen : 1);
     top.rotation.x = 0.5 - o * 0.95;
     low.rotation.x = Math.PI + 0.42 + o * 0.12;
+    // An eye that is shut from a blow is swollen too.
+    for (const lid of [top, low]) lid.scale.set(...(i && shut && !sitter.asks ? [1.4, 1.3, 1.22] : [1, 1, 1]));
   });
   for (const e of sitter.eyes) e.rotation.set(weak * 0.1 + (1 - now.trust) * 0.16 - 0.05, now.gaze * 0.9, 0);
   sitter.brows.forEach((b, i) => {
@@ -933,7 +936,7 @@ function livePrisoner(dt, session, less, sitter = man) {
     hangArms(sitter);
     return;
   }
-  paintFace(sitter.asks ? 0 : session.blows + (session.harl ? 2 : 0) + (PEOPLE[sitter.id].hurt ? 1 : 0), less);
+  paintFace(sitter.asks ? 0 : wounds, less);
   // Arms: the shoulder moves with the body, the hand stays on the table, the elbow finds its place between them.
   sitter.group.updateMatrixWorld(true);
   const pull = now.fear * 0.05 + shy * 0.07 + hit * 0.05;

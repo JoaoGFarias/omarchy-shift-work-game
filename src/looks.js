@@ -22,6 +22,13 @@ export function older(look, years) {
   };
 }
 
+// What can be seen of blows: those of this session, and what somebody did before you (hurt). Of that one eye is shut.
+// Years later it has all healed.
+export const injuries = ({ blows, harl }, { hurt = 0 } = {}, years = 0) => {
+  const before = hurt > 0 && years === 0;
+  return { wounds: blows + (harl ? 2 : 0) + (before ? 1 : 0), shut: before };
+};
+
 const rgb = hex => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16));
 // How far apart two colours are, from 0 to 441.
 export const colourGap = (a, b) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]));
