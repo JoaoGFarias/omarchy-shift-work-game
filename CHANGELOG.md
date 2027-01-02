@@ -4,6 +4,8 @@ Numbers are MAJOR.MINOR.PATCH. MAJOR: something saved or shared from before no l
 
 ## Next
 
+- The page says its kind, number of players and controls in tags that Game Hunter can read.
+
 ## 1.2.0 (2027-01-02)
 
 - Jory Carrow comes with one eye swollen shut, as the text says. Nine years later in the court it has healed.
