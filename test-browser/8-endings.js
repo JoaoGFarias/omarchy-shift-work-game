@@ -21,6 +21,7 @@ async () => {
       await frames();
     }
   };
+  const drawn = picture => !!picture?.some((v, n) => v !== picture[n % 4]);
   const ENDS = {
     base: ['kept', 'record', 'door', 'nobody', 'chair'],
     quiet: ['paid', 'blame', 'quiet', 'empty', 'hollow'],
@@ -37,7 +38,12 @@ async () => {
       await frames(4);
       if (!T.closing || T.card || [...$('desk').children].some(e => getComputedStyle(e).visibility !== 'hidden'))
         errs.push(`${chapter} ${end}: the words are there already`);
-      seen[end] = T.picture();
+      // A computer without a graphics card draws only some of the pictures, so this waits for one that was drawn.
+      for (let i = 0; i < 40 && !drawn(seen[end]); i++) {
+        await frames(1);
+        seen[end] = T.picture();
+      }
+      if (!drawn(seen[end])) errs.push(`${chapter} ${end}: nothing is drawn`);
     }
     ends.forEach((a, i) =>
       ends.slice(i + 1).forEach(b => {
