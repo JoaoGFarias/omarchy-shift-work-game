@@ -1,23 +1,27 @@
 {
+  "src/session.js": {
+    "unnoticed": 0,
+    "github": "07c513e",
+    "fingerprint": "60c147b7184c",
+    "date": "2027-01-02"
+  },
+  "src/story.js": {
+    "unnoticed": 0,
+    "github": "07c513e",
+    "fingerprint": "0fc5ad80d7bd",
+    "date": "2027-01-02"
+  },
   "src/quiet.js": {
-    "changes": 210,
-    "failed": 205,
-    "endless": 0,
-    "unnoticed": 5,
-    "limits": 0,
-    "ignored": 0,
-    "fingerprint": "de532bdf477d",
-    "date": "2027-01-01"
+    "unnoticed": 0,
+    "github": "07c513e",
+    "fingerprint": "71a4140a4163",
+    "date": "2027-01-02"
   },
   "src/trial.js": {
-    "changes": 254,
-    "failed": 236,
-    "endless": 15,
-    "unnoticed": 3,
-    "limits": 0,
-    "ignored": 0,
-    "fingerprint": "bfb3a927a716",
-    "date": "2027-01-01"
+    "unnoticed": 0,
+    "github": "07c513e",
+    "fingerprint": "cc2df3035839",
+    "date": "2027-01-02"
   },
   "src/looks.js": {
     "changes": 126,
@@ -27,6 +31,18 @@
     "limits": 0,
     "ignored": 0,
     "fingerprint": "3f943c7a0e49",
+    "date": "2027-01-02"
+  },
+  "src/shared/kit.js": {
+    "unnoticed": 0,
+    "github": "07c513e",
+    "fingerprint": "283cf1773a12",
+    "date": "2027-01-02"
+  },
+  "src/shared/binds.js": {
+    "unnoticed": 0,
+    "github": "07c513e",
+    "fingerprint": "5d5620cccb13",
     "date": "2027-01-02"
   }
 }
