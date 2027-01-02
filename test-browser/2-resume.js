@@ -59,6 +59,12 @@ async () => {
       b.click();
     }
   }
+  // The last picture first, and the story is kept by then.
+  out.picture = T.closing && !T.card && store('stories').length === before + 1;
+  await until(() => {
+    T.tick(60);
+    return T.card === 'end';
+  });
   out.end =
     T.card === 'end' &&
     T.tale.seed === seed &&

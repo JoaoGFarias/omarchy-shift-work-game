@@ -29,7 +29,7 @@
   #papers p { padding: 8px 10px; margin-bottom: 7px; border-left: 3px solid var(--edge); background: color-mix(in srgb, var(--foreground) 6%, transparent); font-size: 15px; }
   #talk { position: absolute; left: 16px; right: calc(var(--side) + 32px); bottom: 14px; box-sizing: border-box; padding: 13px 16px; border-radius: 6px; max-height: 62vh; overflow-y: auto; } #did { color: var(--soft); } #says { font-size: 19px; min-height: 2.8em; white-space: pre-line; } #hint { min-height: 1.4em; color: var(--soft); font-size: 15px; margin: 6px 0 !important; }
   #ways { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; } #ways button { flex: 1 1 auto; } #ways button b { font-weight: 400; font-size: 13px; margin-right: 5px; } #ways button.on { border-color: var(--bright); outline: 2px solid var(--bright); }
-  #card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(92vw, 760px); max-height: 92vh; box-sizing: border-box; padding: 26px 34px; overflow-y: auto; border-radius: 6px; border: 1px solid var(--edge); border-top: 5px solid var(--edge); background: color-mix(in srgb, var(--background) 96%, transparent); outline: none; } #desk.carded > :not(#card) { visibility: hidden; }
+  #card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(92vw, 760px); max-height: 92vh; box-sizing: border-box; padding: 26px 34px; overflow-y: auto; border-radius: 6px; border: 1px solid var(--edge); border-top: 5px solid var(--edge); background: color-mix(in srgb, var(--background) 96%, transparent); outline: none; } #desk.carded > :not(#card), #desk.closing > * { visibility: hidden; }
   #card.beside { left: auto; right: 16px; transform: translateY(-50%); width: min(60vw, 700px); } #hint.sure { color: var(--red-text); font-weight: 700; }
   #card h2 { font-size: 27px; color: var(--text); letter-spacing: 1px; margin: 2px 0 12px; } #card-over { color: var(--soft); font-size: 14px; } #card-text p, #card-text ul { margin: 0 0 12px !important; } #card-text ul { padding-left: 1.3em; } #card-text h3 { margin: 18px 0 7px; } #card-text .said { border-left: 3px solid var(--edge); padding-left: 11px; font-size: 15px; } #card-text .false { border-left-style: dashed; }
   #card-picks { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 14px; } #card-picks h3 { flex-basis: 100%; margin-top: 8px !important; } #card-picks .line { flex-basis: 100%; text-align: left; } #card-picks [aria-pressed=true] { border-color: var(--bright); outline: 1px solid var(--bright); } #card-picks [aria-pressed=true]::before { content: "✓ "; }
@@ -10660,6 +10660,935 @@ function tally({ files }) {
     calmTrue: right(calm),
   };
 }
+// What everybody looks like, as data: body, face, hair, clothes and the way of sitting. No drawing: prisoner.js makes figures of it.
+// It follows what the texts say about each person (docs/STORY.md). Everybody is an adult.
+// build.mjs puts this file into index.html without the word `export`.
+
+// tall, wide: the upper body. heavy: the belly. strong: arms, neck and hands. head: width and height.
+// jaw: small is square, large is pointed. nose: size, width, hook. brow: thickness, slant, height. eye: distance, size.
+// mouth: width, fullness, corners up or down. lines: what the years have written into the face.
+// sits: lean (forward), turn, tip (the head to one side), nod (the head down), shift (to one side), hands (how far apart), reach (how far
+// across the table), skew (one hand in front of the other).
+const LOOKS = {
+  ilen: {
+    skin: '#d3a78b',
+    hair: '#4a3325',
+    iris: '#5a6b4a',
+    style: 'parted',
+    beard: 'none',
+    tall: 0.99,
+    wide: 0.88,
+    heavy: 0,
+    strong: 0.86,
+    head: [0.9, 1.06],
+    jaw: 0.38,
+    cheek: -0.07,
+    chin: 0.7,
+    nose: [1.15, 0.85, 0.6],
+    ears: 1.3,
+    brow: [0.8, 0.16, 0.002],
+    eye: [1.02, 1.1],
+    mouth: [0.9, 0.8, -0.001],
+    lines: 0.1,
+    top: 'coat',
+    cloth: '#33506e',
+    shirt: '#d9d2c2',
+    trim: '#c9a24a',
+    wears: ['buttons'],
+    sits: { lean: 0.1, turn: 0.1, tip: -0.05, nod: 0.06, shift: 0, hands: 0.066, reach: -0.02, skew: 0.012 },
+  },
+  oda: {
+    skin: '#e0b8a0',
+    hair: '#8d8a86',
+    iris: '#4d6470',
+    style: 'bun',
+    beard: 'none',
+    tall: 0.94,
+    wide: 1.1,
+    heavy: 0.045,
+    strong: 1.06,
+    head: [1.08, 0.96],
+    jaw: 0.2,
+    cheek: 0.12,
+    chin: 1.1,
+    nose: [0.95, 1.25, 1],
+    ears: 0.9,
+    brow: [1, -0.1, 0],
+    eye: [0.98, 0.9],
+    mouth: [1.05, 0.75, -0.002],
+    lines: 0.8,
+    top: 'apron',
+    cloth: '#3d3a40',
+    shirt: '#8b6f86',
+    trim: '#2b292d',
+    wears: ['glasses', 'rolled', 'ink'],
+    sits: { lean: -0.1, turn: 0, tip: 0, nod: -0.06, shift: 0, hands: 0.12, reach: -0.03, skew: 0 },
+  },
+  casp: {
+    skin: '#7d5138',
+    hair: '#17120f',
+    iris: '#2e1d12',
+    style: 'curls',
+    beard: 'none',
+    tall: 1.07,
+    wide: 0.91,
+    heavy: 0,
+    strong: 0.88,
+    head: [0.94, 1],
+    jaw: 0.3,
+    cheek: 0.02,
+    chin: 0.8,
+    nose: [0.8, 1.35, 0.5],
+    ears: 1.25,
+    brow: [1.1, 0.12, 0.004],
+    eye: [1.05, 1.18],
+    mouth: [1.15, 1.35, 0.003],
+    lines: 0,
+    top: 'jumper',
+    cloth: '#8a7436',
+    shirt: '#c9bfa6',
+    trim: '#6d5a26',
+    wears: [],
+    sits: { lean: 0.13, turn: -0.06, tip: 0.13, nod: -0.04, shift: 0.02, hands: 0.078, reach: 0.02, skew: 0 },
+  },
+  sela: {
+    skin: '#a87552',
+    hair: '#35241d',
+    iris: '#3a2718',
+    style: 'knot',
+    beard: 'none',
+    tall: 1.05,
+    wide: 0.93,
+    heavy: 0,
+    strong: 0.88,
+    head: [0.93, 1.06],
+    jaw: 0.33,
+    cheek: -0.04,
+    chin: 0.95,
+    nose: [1.1, 0.9, 1.3],
+    ears: 0.95,
+    brow: [0.85, -0.04, 0.003],
+    eye: [1, 1],
+    mouth: [1, 1, 0],
+    lines: 0.45,
+    top: 'jacket',
+    cloth: '#d5d9d6',
+    shirt: '#2f7476',
+    trim: '#aab2b0',
+    wears: ['pocket'],
+    sits: { lean: 0, turn: -0.1, tip: 0.07, nod: 0, shift: 0, hands: 0.088, reach: 0, skew: 0.015 },
+  },
+  pell: {
+    skin: '#e2bfa8',
+    hair: '#b5b2ab',
+    iris: '#6f8796',
+    style: 'receding',
+    beard: 'moustache',
+    tall: 1.08,
+    wide: 1.05,
+    heavy: 0.03,
+    strong: 1,
+    head: [1, 1.07],
+    jaw: 0.24,
+    cheek: 0.03,
+    chin: 1.2,
+    nose: [1.3, 1, 1.5],
+    ears: 1.1,
+    brow: [1.15, -0.14, 0.001],
+    eye: [0.95, 0.88],
+    mouth: [0.92, 0.7, -0.001],
+    lines: 0.85,
+    top: 'jacket',
+    cloth: '#2e3140',
+    shirt: '#eeeae0',
+    trim: '#7b2f38',
+    wears: ['tie', 'handkerchief'],
+    sits: { lean: -0.07, turn: 0.04, tip: 0, nod: -0.08, shift: 0, hands: 0.055, reach: 0, skew: 0.02 },
+  },
+  harl: {
+    skin: '#c98f74',
+    hair: '#5a3c2a',
+    iris: '#5d6c70',
+    style: 'shaved',
+    beard: 'stubble',
+    tall: 1.08,
+    wide: 1.27,
+    heavy: 0.02,
+    strong: 1.35,
+    head: [1.1, 1.02],
+    jaw: 0.1,
+    cheek: 0.05,
+    chin: 1.35,
+    nose: [1.05, 1.55, 0.2],
+    ears: 1.05,
+    brow: [1.5, -0.16, -0.003],
+    eye: [1, 0.82],
+    mouth: [1.15, 0.7, -0.002],
+    lines: 0.5,
+    top: 'shirt',
+    cloth: '#59644f',
+    shirt: '#59644f',
+    trim: '#39422f',
+    wears: ['straps', 'buttons'],
+    sits: { lean: 0.02, turn: 0, tip: 0, nod: 0.05, shift: 0, hands: 0.09, reach: 0.04, skew: 0 },
+  },
+  bram: {
+    skin: '#b57f5c',
+    hair: '#3a2417',
+    iris: '#4a3220',
+    style: 'short',
+    beard: 'beard',
+    tall: 0.95,
+    wide: 1.15,
+    heavy: 0.06,
+    strong: 1.12,
+    head: [1.1, 0.97],
+    jaw: 0.2,
+    cheek: 0.14,
+    chin: 0.9,
+    nose: [1, 1.35, 0.6],
+    ears: 1,
+    brow: [1.3, 0.14, 0.001],
+    eye: [1, 1],
+    mouth: [1, 1.05, 0],
+    lines: 0.25,
+    top: 'coat',
+    cloth: '#8b7a5c',
+    shirt: '#a5462f',
+    trim: '#e6dfcf',
+    wears: ['flour'],
+    sits: { lean: 0.13, turn: 0.07, tip: -0.06, nod: 0.13, shift: -0.02, hands: 0.08, reach: -0.03, skew: 0 },
+  },
+  teya: {
+    skin: '#e6c2ad',
+    hair: '#8a6242',
+    iris: '#58788a',
+    style: 'kerchief',
+    beard: 'none',
+    tall: 0.97,
+    wide: 1.02,
+    heavy: 0.015,
+    strong: 1.12,
+    head: [0.97, 1],
+    jaw: 0.25,
+    cheek: -0.06,
+    chin: 1.15,
+    nose: [1.05, 0.95, 1],
+    ears: 0.85,
+    brow: [0.8, -0.18, 0],
+    eye: [0.97, 0.98],
+    mouth: [1, 0.65, -0.003],
+    lines: 0.7,
+    top: 'blouse',
+    cloth: '#6f8797',
+    shirt: '#6f8797',
+    trim: '#8f3a38',
+    wears: ['rolled', 'redHands'],
+    sits: { lean: 0.15, turn: 0, tip: 0, nod: -0.16, shift: 0, hands: 0.105, reach: 0.03, skew: 0 },
+  },
+  nell: {
+    skin: '#b97f5d',
+    hair: '#241a14',
+    iris: '#4d5a34',
+    style: 'braid',
+    beard: 'none',
+    tall: 1.02,
+    wide: 1.08,
+    heavy: 0,
+    strong: 1.08,
+    head: [1.01, 0.99],
+    jaw: 0.22,
+    cheek: 0.03,
+    chin: 1,
+    nose: [0.9, 1.1, 0.7],
+    ears: 0.9,
+    brow: [1.1, -0.06, 0.001],
+    eye: [1.04, 1.02],
+    mouth: [1.08, 1.1, -0.001],
+    lines: 0.2,
+    top: 'jumper',
+    cloth: '#4f6138',
+    shirt: '#a59a7c',
+    trim: '#3b4a29',
+    wears: ['coatOnArm'],
+    sits: { lean: 0.05, turn: 0.24, tip: -0.04, nod: 0, shift: 0.02, hands: 0.086, reach: -0.02, skew: 0.035 },
+  },
+  anselm: {
+    skin: '#e4c3b0',
+    hair: '#8b8782',
+    iris: '#6a7480',
+    style: 'ring',
+    beard: 'none',
+    tall: 0.93,
+    wide: 0.86,
+    heavy: 0.02,
+    strong: 0.82,
+    head: [0.97, 1.02],
+    jaw: 0.36,
+    cheek: 0,
+    chin: 0.65,
+    nose: [1.2, 0.8, 0.9],
+    ears: 1.2,
+    brow: [0.65, 0.12, 0.003],
+    eye: [0.95, 0.95],
+    mouth: [0.8, 0.65, -0.001],
+    lines: 0.65,
+    top: 'waistcoat',
+    cloth: '#5a4b6b',
+    shirt: '#ecebe6',
+    trim: '#1f2430',
+    wears: ['glasses', 'tie', 'garters'],
+    sits: { lean: 0.03, turn: 0, tip: 0, nod: 0.08, shift: 0, hands: 0.064, reach: 0, skew: 0 },
+  },
+  jory: {
+    skin: '#dba98e',
+    hair: '#9a4f28',
+    iris: '#58724f',
+    style: 'waves',
+    beard: 'goatee',
+    tall: 1,
+    wide: 1.02,
+    heavy: 0.035,
+    strong: 0.95,
+    head: [1.04, 1],
+    jaw: 0.28,
+    cheek: 0.08,
+    chin: 0.9,
+    nose: [1, 1.05, 1.2],
+    ears: 1,
+    brow: [1.05, 0.1, 0],
+    eye: [1, 0.95],
+    mouth: [1.1, 0.95, 0.001],
+    lines: 0.55,
+    top: 'coat',
+    cloth: '#7d2f35',
+    shirt: '#d8c9a8',
+    trim: '#55633f',
+    wears: ['scarf', 'patch'],
+    sits: { lean: 0.04, turn: -0.14, tip: -0.13, nod: 0.03, shift: -0.035, hands: 0.1, reach: -0.03, skew: -0.03 },
+  },
+  wyn: {
+    skin: '#9a6a4c',
+    hair: '#1d1512',
+    iris: '#2c1c12',
+    style: 'bob',
+    beard: 'none',
+    tall: 0.94,
+    wide: 0.84,
+    heavy: 0,
+    strong: 0.78,
+    head: [0.92, 0.97],
+    jaw: 0.36,
+    cheek: 0.03,
+    chin: 0.75,
+    nose: [0.75, 0.95, 0.5],
+    ears: 0.8,
+    brow: [0.9, 0, 0],
+    eye: [1.03, 1.14],
+    mouth: [0.85, 1.15, 0],
+    lines: 0,
+    top: 'rollneck',
+    cloth: '#35486b',
+    shirt: '#35486b',
+    trim: '#26344e',
+    wears: [],
+    sits: { lean: -0.03, turn: 0, tip: 0, nod: 0, shift: 0, hands: 0.115, reach: 0.03, skew: 0 },
+  },
+  dov: {
+    skin: '#b07a58',
+    hair: '#2b211b',
+    iris: '#3d2a1c',
+    style: 'crop',
+    beard: 'walrus',
+    tall: 1.1,
+    wide: 1.3,
+    heavy: 0.035,
+    strong: 1.4,
+    head: [1.07, 1.07],
+    jaw: 0.14,
+    cheek: 0.08,
+    chin: 1.1,
+    nose: [1.2, 1.5, 0.6],
+    ears: 1.2,
+    brow: [1.55, 0.08, 0],
+    eye: [1, 0.88],
+    mouth: [1.1, 1, -0.001],
+    lines: 0.45,
+    top: 'coat',
+    cloth: '#73492b',
+    shirt: '#9a9f86',
+    trim: '#4b2e1a',
+    wears: ['buttons'],
+    sits: { lean: 0.16, turn: 0, tip: 0.04, nod: 0.05, shift: 0, hands: 0.13, reach: -0.01, skew: 0 },
+  },
+  ines: {
+    skin: '#c48b6a',
+    hair: '#8a3f2a',
+    iris: '#4b3a2a',
+    style: 'set',
+    beard: 'none',
+    tall: 1.02,
+    wide: 0.88,
+    heavy: 0,
+    strong: 0.8,
+    head: [0.93, 1.02],
+    jaw: 0.37,
+    cheek: 0.01,
+    chin: 0.85,
+    nose: [0.9, 0.85, 1],
+    ears: 0.85,
+    brow: [0.6, -0.02, 0.005],
+    eye: [1.02, 1.06],
+    mouth: [0.95, 1.3, 0],
+    lines: 0.2,
+    top: 'cardigan',
+    cloth: '#74507c',
+    shirt: '#e6dbe2',
+    trim: '#5b3c62',
+    wears: ['brooch', 'headband'],
+    sits: { lean: -0.04, turn: 0.16, tip: 0.19, nod: 0, shift: 0.02, hands: 0.06, reach: -0.02, skew: 0.025 },
+  },
+  matti: {
+    skin: '#d8a98d',
+    hair: '#dedbd3',
+    iris: '#6b8a9c',
+    style: 'receding',
+    beard: 'long',
+    tall: 0.93,
+    wide: 0.95,
+    heavy: 0.015,
+    strong: 0.95,
+    head: [0.98, 1.03],
+    jaw: 0.28,
+    cheek: -0.05,
+    chin: 0.9,
+    nose: [1.25, 1.2, 1.2],
+    ears: 1.35,
+    brow: [1.5, 0.06, 0.001],
+    eye: [1, 0.85],
+    mouth: [1, 0.7, 0.001],
+    lines: 1,
+    top: 'striped',
+    cloth: '#2f4658',
+    shirt: '#dcd8cb',
+    trim: '#2f4658',
+    wears: ['braces'],
+    sits: { lean: 0.2, turn: -0.05, tip: -0.08, nod: 0.02, shift: 0, hands: 0.074, reach: -0.03, skew: 0.02 },
+  },
+  tam: {
+    skin: '#f0cdb6',
+    hair: '#b0562b',
+    iris: '#4f7a5a',
+    style: 'fringe',
+    beard: 'none',
+    tall: 0.98,
+    wide: 0.86,
+    heavy: 0,
+    strong: 0.8,
+    head: [0.92, 1.01],
+    jaw: 0.35,
+    cheek: 0,
+    chin: 0.8,
+    nose: [0.85, 0.8, 0.7],
+    ears: 1.05,
+    brow: [0.8, 0.05, 0.002],
+    eye: [1.04, 1.1],
+    mouth: [1, 0.95, 0.001],
+    lines: 0,
+    top: 'waistcoat',
+    cloth: '#3f6b4f',
+    shirt: '#ece6d6',
+    trim: '#2b4a37',
+    wears: ['freckles', 'inkThumb'],
+    sits: { lean: 0.03, turn: -0.18, tip: 0.05, nod: 0.02, shift: -0.02, hands: 0.082, reach: 0.02, skew: -0.02 },
+  },
+  // You never see more of this one than a shape and two hands.
+  stranger: {
+    skin: '#cfa58b',
+    hair: '#3a3430',
+    iris: '#4d5a66',
+    style: 'short',
+    beard: 'none',
+    tall: 1.05,
+    wide: 1.07,
+    heavy: 0.01,
+    strong: 1.05,
+    head: [1, 1.03],
+    jaw: 0.24,
+    cheek: 0,
+    chin: 1.1,
+    nose: [1.1, 1, 1],
+    ears: 1,
+    brow: [1, 0, 0],
+    eye: [1, 0.95],
+    mouth: [1, 0.8, -0.001],
+    lines: 0.4,
+    top: 'jacket',
+    cloth: '#2f3238',
+    shirt: '#dedbd2',
+    trim: '#50555f',
+    wears: ['tie'],
+    sits: { lean: 0, turn: 0, tip: 0, nod: 0, shift: 0, hands: 0.1, reach: 0, skew: 0 },
+  },
+  // Casp's older brother, a guard who only walks in and out, and a young man from a ministry.
+  renn: {
+    skin: '#74492f',
+    hair: '#17120f',
+    iris: '#2e1d12',
+    style: 'crop',
+    beard: 'beard',
+    tall: 1.05,
+    wide: 1.04,
+    heavy: 0.01,
+    strong: 1.1,
+    head: [0.98, 1],
+    jaw: 0.24,
+    cheek: 0.02,
+    chin: 1,
+    nose: [0.85, 1.35, 0.5],
+    ears: 1.2,
+    brow: [1.2, 0, 0.002],
+    eye: [1.05, 1.05],
+    mouth: [1.15, 1.25, -0.001],
+    lines: 0.2,
+    top: 'coat',
+    cloth: '#4a5560',
+    shirt: '#c9bfa6',
+    trim: '#8d939c',
+    wears: ['buttons'],
+    sits: { lean: 0, turn: 0, tip: 0, nod: 0, shift: 0, hands: 0.09, reach: 0, skew: 0 },
+  },
+  guard: {
+    skin: '#c79a80',
+    hair: '#2f2823',
+    iris: '#4d5a66',
+    style: 'shaved',
+    beard: 'moustache',
+    tall: 1.09,
+    wide: 1.18,
+    heavy: 0.02,
+    strong: 1.2,
+    head: [1.03, 1],
+    jaw: 0.2,
+    cheek: 0,
+    chin: 1.2,
+    nose: [1, 1.2, 0.8],
+    ears: 1,
+    brow: [1.3, -0.1, -0.002],
+    eye: [1, 0.85],
+    mouth: [1, 0.7, -0.002],
+    lines: 0.35,
+    top: 'coat',
+    cloth: '#23262c',
+    shirt: '#3a3f48',
+    trim: '#14161a',
+    wears: ['collar'],
+    sits: { lean: 0, turn: 0, tip: 0, nod: 0, shift: 0, hands: 0.09, reach: 0, skew: 0 },
+  },
+  ministry: {
+    skin: '#ecc9b2',
+    hair: '#c79a52',
+    iris: '#5f86a0',
+    style: 'parted',
+    beard: 'none',
+    tall: 1.03,
+    wide: 0.93,
+    heavy: 0,
+    strong: 0.88,
+    head: [0.96, 1.02],
+    jaw: 0.3,
+    cheek: 0.03,
+    chin: 0.95,
+    nose: [0.9, 0.9, 0.6],
+    ears: 0.95,
+    brow: [0.8, 0.02, 0.002],
+    eye: [1, 1.05],
+    mouth: [1.1, 0.9, 0.003],
+    lines: 0,
+    top: 'jacket',
+    cloth: '#7b8796',
+    shirt: '#f4f2ec',
+    trim: '#2c5a8a',
+    wears: ['tie', 'handkerchief'],
+    sits: { lean: 0.03, turn: 0, tip: 0.06, nod: 0, shift: 0, hands: 0.09, reach: 0, skew: 0 },
+  },
+  // The three who pay, and Judge Toll: they only ever stand, in the last pictures.
+  voss: {
+    skin: '#d9b6a2',
+    hair: '#c9c6c0',
+    iris: '#7f93a0',
+    style: 'crop',
+    beard: 'none',
+    tall: 1.07,
+    wide: 0.96,
+    heavy: 0,
+    strong: 0.95,
+    head: [0.94, 1.05],
+    jaw: 0.27,
+    cheek: -0.08,
+    chin: 1.15,
+    nose: [1.15, 0.85, 1.4],
+    ears: 1,
+    brow: [0.9, -0.16, 0],
+    eye: [0.97, 0.9],
+    mouth: [0.95, 0.6, -0.002],
+    lines: 0.9,
+    top: 'coat',
+    cloth: '#44506a',
+    shirt: '#cfd3da',
+    trim: '#b7bcc6',
+    wears: ['buttons', 'straps'],
+    sits: { lean: -0.04, turn: 0, tip: 0, nod: -0.05, shift: 0, hands: 0.09, reach: 0, skew: 0 },
+  },
+  edda: {
+    skin: '#c99676',
+    hair: '#5a3a26',
+    iris: '#4a5a50',
+    style: 'bun',
+    beard: 'none',
+    tall: 1,
+    wide: 0.96,
+    heavy: 0.03,
+    strong: 1,
+    head: [1, 1],
+    jaw: 0.27,
+    cheek: 0.02,
+    chin: 1,
+    nose: [1, 1.1, 0.8],
+    ears: 0.9,
+    brow: [1.1, 0.02, 0],
+    eye: [1, 1],
+    mouth: [1.05, 0.95, -0.001],
+    lines: 0.4,
+    top: 'coat',
+    cloth: '#2f6a70',
+    shirt: '#b8a888',
+    trim: '#d8b04a',
+    wears: ['scarf', 'armband'],
+    sits: { lean: 0.03, turn: 0, tip: 0, nod: 0, shift: 0, hands: 0.09, reach: 0, skew: 0 },
+  },
+  osric: {
+    skin: '#dba68c',
+    hair: '#8c5a3e',
+    iris: '#58724f',
+    style: 'ring',
+    beard: 'beard',
+    tall: 1.03,
+    wide: 1.2,
+    heavy: 0.07,
+    strong: 1.15,
+    head: [1.1, 1.01],
+    jaw: 0.17,
+    cheek: 0.13,
+    chin: 1.1,
+    nose: [1.2, 1.3, 1.2],
+    ears: 1.15,
+    brow: [1.35, -0.08, 0],
+    eye: [0.97, 0.88],
+    mouth: [1.05, 0.9, 0.001],
+    lines: 0.85,
+    top: 'coat',
+    cloth: '#4d3326',
+    shirt: '#f0e8d8',
+    trim: '#2a1a12',
+    wears: ['tie', 'collar'],
+    sits: { lean: -0.05, turn: 0, tip: 0, nod: -0.03, shift: 0, hands: 0.1, reach: 0, skew: 0 },
+  },
+  toll: {
+    skin: '#6f4833',
+    hair: '#a7a39c',
+    iris: '#2c1c12',
+    style: 'curls',
+    beard: 'none',
+    tall: 1,
+    wide: 1.04,
+    heavy: 0.02,
+    strong: 1,
+    head: [1.02, 1],
+    jaw: 0.25,
+    cheek: 0.06,
+    chin: 1,
+    nose: [0.95, 1.4, 0.6],
+    ears: 0.9,
+    brow: [1, -0.05, 0.001],
+    eye: [1, 0.95],
+    mouth: [1.1, 1.15, -0.001],
+    lines: 0.7,
+    top: 'robe',
+    cloth: '#22242b',
+    shirt: '#f2efe8',
+    trim: '#f2efe8',
+    wears: ['glasses', 'bands'],
+    sits: { lean: 0.05, turn: 0, tip: 0, nod: 0.08, shift: 0, hands: 0.09, reach: 0, skew: 0 },
+  },
+};
+// The last picture of each ending, as data: what stands in the room, who is there, the light, and the way the camera goes.
+// No drawing: ending.js does that. Every ending of every chapter has one, and no two show the same.
+// build.mjs puts this file into index.html without the word `export`.
+
+const CLOSING_SECONDS = 4.5;
+const CALM_SECONDS = 2; // one still picture
+const SKIP_AFTER = 0.6; // the key that chose the ending may still be down
+
+// lamp, sun: how bright, from the start to the end. door: how far open. chair: as it was, pushed aside, or not there.
+// things: what lies or hangs in the room. people: who stands where [who, x, z, turn, and what is carried].
+// from, to: the camera; look: what it looks at.
+const CLOSINGS = {
+  // The pen is put down, and the next file is on the table.
+  base_kept: {
+    lamp: [0.9, 0.9],
+    sun: [0, 0],
+    door: [0, 0],
+    chair: 'set',
+    hands: true,
+    things: ['folder'],
+    people: [],
+    from: [0.25, 1.5, 1.75],
+    to: [0.1, 1.44, 1.25],
+    look: [0, 0.92, -0.6],
+  },
+  // The board under the window is off, and the files lie in the light.
+  base_record: {
+    lamp: [0, 0],
+    sun: [0.5, 1],
+    door: [0, 0],
+    chair: 'set',
+    things: ['hole', 'files'],
+    people: [],
+    from: [0.9, 1.65, 1],
+    to: [-0.1, 1.5, 0.35],
+    look: [-2.15, 0.72, -1.15],
+  },
+  // Somebody has come for you.
+  base_door: {
+    lamp: [0.35, 0.35],
+    sun: [0, 0],
+    door: [0.15, 1],
+    chair: 'aside',
+    things: [],
+    people: [['opener', -1.5, -2.3, 0.35]],
+    from: [0.3, 1.4, 0.7],
+    to: [-0.55, 1.4, -0.35],
+    look: [-1.45, 1.2, -2.4],
+  },
+  // A sheet with nothing on it. The hole under the window is empty too.
+  base_nobody: {
+    lamp: [0, 0],
+    sun: [0.7, 0.7],
+    door: [0, 0],
+    chair: 'set',
+    things: ['sheet', 'hole'],
+    people: [],
+    from: [1.35, 1.75, 1.15],
+    to: [1, 1.65, 0.85],
+    look: [-0.75, 0.72, -0.5],
+  },
+  // The lamp goes out over an empty chair.
+  base_chair: {
+    lamp: [1, 0.03],
+    sun: [0, 0],
+    door: [0, 0],
+    chair: 'aside',
+    things: [],
+    people: [],
+    from: [0, 1.35, 1.2],
+    to: [0, 1.5, 2],
+    look: [0, 0.95, -0.8],
+  },
+  // The price on the table, and Tam with both coats.
+  quiet_paid: {
+    lamp: [0.9, 0.9],
+    sun: [0, 0],
+    door: [1, 1],
+    chair: 'set',
+    things: ['money'],
+    people: [
+      ['tam', -0.75, -1.65, 0.3, 'coats'],
+      ['guard', -1.55, -2.35, 0.3],
+    ],
+    from: [0.8, 1.6, 1.45],
+    to: [0.55, 1.52, 1.1],
+    look: [-0.35, 0.86, -1.1],
+  },
+  // Dov goes with them, and looks back.
+  quiet_blame: {
+    lamp: [0.5, 0.5],
+    sun: [0, 0],
+    door: [1, 1],
+    chair: 'aside',
+    things: ['typewriter'],
+    people: [
+      ['dov', -1.35, -1.75, 0.55],
+      ['guard', -0.72, -2.05, -2.2],
+      ['guard', -1.75, -2.4, 0.3],
+    ],
+    from: [0.65, 1.62, 1.35],
+    to: [0.35, 1.58, 1.05],
+    look: [-0.75, 1, -1.4],
+  },
+  // It gets light, and nobody is there.
+  quiet_quiet: {
+    lamp: [0.7, 0],
+    sun: [0, 1],
+    door: [0, 0],
+    chair: 'set',
+    things: [],
+    people: [],
+    from: [1, 1.55, 1.7],
+    to: [1.25, 1.6, 1.9],
+    look: [-0.35, 0.95, -1.1],
+  },
+  // All three have come, and find one typewriter.
+  quiet_empty: {
+    lamp: [1, 1],
+    sun: [0, 0],
+    door: [1, 1],
+    chair: 'none',
+    things: ['typewriter'],
+    people: [
+      ['edda', -0.72, -0.95, 0.3],
+      ['voss', 0.02, -1.15, 0],
+      ['osric', 0.75, -0.95, -0.3],
+    ],
+    from: [0, 1.5, 2.1],
+    to: [0, 1.48, 1.75],
+    look: [0, 1.15, -0.9],
+  },
+  // Two coats, three telephones, eleven coins.
+  quiet_hollow: {
+    lamp: [0.85, 0.85],
+    sun: [0, 0],
+    door: [0, 0],
+    chair: 'none',
+    things: ['hooks', 'coins'],
+    people: [],
+    from: [-0.45, 1.65, 1.75],
+    to: [-0.3, 1.58, 1.4],
+    look: [0.55, 0.98, -1.3],
+  },
+  // The judge reads the names.
+  transcript_own: {
+    lamp: [0.7, 0.7],
+    sun: [0.3, 0.3],
+    door: [0, 0],
+    chair: 'set',
+    things: ['files'],
+    people: [['toll', 1.15, -2.42, -0.15]],
+    from: [0.15, 1.5, 0.6],
+    to: [0.6, 1.5, -0.35],
+    look: [1.15, 1.45, -2.3],
+  },
+  // Everything you said, struck out.
+  transcript_liar: {
+    lamp: [0.8, 0.8],
+    sun: [0, 0],
+    door: [0, 0],
+    chair: 'set',
+    things: ['struck'],
+    people: [],
+    from: [0.15, 1.95, 0.75],
+    to: [0.05, 1.6, 0.5],
+    look: [0, 0.76, -0.08],
+  },
+  // A telephone, and a young man who was impressed.
+  transcript_orders: {
+    lamp: [0.9, 0.9],
+    sun: [0.2, 0.2],
+    door: [1, 1],
+    chair: 'aside',
+    things: ['telephone'],
+    people: [['ministry', -1, -1.95, 0.35]],
+    from: [0.85, 1.55, 1.35],
+    to: [0.65, 1.48, 1.05],
+    look: [-0.35, 0.88, -1.2],
+  },
+  // You walk out between people who say nothing.
+  transcript_open: {
+    lamp: [0.3, 0.3],
+    sun: [0.8, 0.8],
+    door: [1, 1],
+    chair: 'aside',
+    things: [],
+    people: [
+      ['oda', -2.3, -1.25, 1.25],
+      ['ilen', -0.85, -2.1, -0.6],
+      ['bram', -0.45, -1.6, -0.9],
+      ['teya', -0.3, -0.95, -1.1],
+    ],
+    from: [-1.2, 1.5, 1.5],
+    to: [-1.35, 1.5, 0.6],
+    look: [-1.4, 1.3, -2.4],
+  },
+  // Casp holds the door for you.
+  transcript_witness: {
+    lamp: [0.6, 0.6],
+    sun: [1, 1],
+    door: [0.1, 1],
+    chair: 'set',
+    things: ['glass'],
+    people: [['casp', -0.85, -2.15, 0.15]],
+    from: [0.9, 1.5, 1.4],
+    to: [0.65, 1.46, 1.05],
+    look: [-0.6, 0.98, -1.5],
+  },
+};
+// The rules about looks: how people grow older, what tells two of them apart, and who is in the last picture of a story.
+// No drawing. The data is in people.js and closing.js.
+// build.mjs puts this file into index.html without the word `export`.
+
+// The years in which you meet people, counted from the fire, by act; and when the story ends and when the court sits.
+const MET = [0, 3, 10];
+const LATER = { end: 10, court: 19 };
+const yearsSince = (act, when) => LATER[when] - MET[act];
+
+// The same person, so many years later: greyer, more lines, a little heavier and lower in the chair. Nothing else changes.
+function older(look, years) {
+  if (!years) return look;
+  const part = years / 20;
+  return {
+    ...look,
+    grey: Math.min(0.8, part * (0.05 + look.lines * 0.9)),
+    lines: Math.min(1.2, look.lines + part * 0.5),
+    heavy: look.heavy + part * 0.012,
+    sits: { ...look.sits, lean: look.sits.lean + part * 0.05 },
+  };
+}
+
+const rgb = hex => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16));
+// How far apart two colours are, from 0 to 441.
+const colourGap = (a, b) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]));
+
+// What tells two people apart at a glance: the kinds of thing that differ enough to be seen across a table.
+function apart(a, b) {
+  const far = { tall: 0.06, wide: 0.1, heavy: 0.03, jaw: 0.08, lines: 0.3 };
+  return [
+    ...['style', 'beard', 'top'].filter(key => a[key] !== b[key]),
+    ...['hair', 'skin', 'cloth'].filter(key => colourGap(a[key], b[key]) >= 50),
+    ...Object.keys(far).filter(key => Math.abs(a[key] - b[key]) >= far[key]),
+    ...(a.wears.includes('glasses') !== b.wears.includes('glasses') ? ['glasses'] : []),
+  ];
+}
+
+const OTHERS = ['nell', 'anselm', 'jory', 'sela', 'pell', 'harl'];
+// The picture for a story that has ended, with everybody in it alive, and as old as they are by then.
+function closingOf(tale) {
+  const scene = CLOSINGS[`${tale.chapter}_${tale.end}`];
+  const past = tale.past ?? tale;
+  const gone = who => memoryOf(past, who) === 'dead';
+  const spare = OTHERS.filter(who => !gone(who));
+  const people = scene.people.flatMap(([who, ...place]) => {
+    if (who === 'opener') {
+      // Wyn has gone already, and left the door open.
+      const friend = openerOf(tale);
+      return friend === 'wyn' ? [] : [[friend, ...place]];
+    }
+    if (!tale.trial || !gone(who)) return [[who, ...place]];
+    // Casp's brother stands as he did. In a row of faces somebody else has the place.
+    const other = tale.end === 'witness' ? 'renn' : spare.shift();
+    return other ? [[other, ...place]] : [];
+  });
+  return { ...scene, people };
+}
 // ---- Glow, music and slow motion -----------------------------------------------------------------
 let composer = null;
 let slow = 0;
@@ -10931,6 +11860,9 @@ let mine_;
 let hands;
 let cup;
 let folder;
+let doorLeaf;
+let corridor;
+let skyPane;
 let spots_ = [];
 const plaster = (w, h, base, low) =>
   drawn(w, h, (ink, wide, high) => {
@@ -10962,6 +11894,30 @@ const plaster = (w, h, base, low) =>
       for (let k = 0; k < 7; k++) ink.lineTo((x += (chance() - 0.5) * 34), (y += chance() * 26));
       ink.stroke();
     }
+  });
+// What lies on the table. The Carrows write nothing down, and in the court it is not you who writes.
+function layTable() {
+  folder.visible = !['carrow', 'court'].includes(dressed);
+  cup.visible = dressed !== 'court';
+}
+
+// A lit corridor, painted: floor, walls and a far lamp.
+const passage = colours =>
+  drawn(220, 510, (ink, wide, high) => {
+    const shade = (k, to = '#000000') => `#${blend_(colours.wall, colours.lamp, 0.35).lerp(col(to), k).getHexString()}`;
+    const shape = (fill, ...points) => {
+      ink.fillStyle = fill;
+      ink.beginPath();
+      for (const [x, y] of points) ink.lineTo(x * wide, y * high);
+      ink.fill();
+    };
+    const [l, r, t, b] = [0.34, 0.66, 0.4, 0.62];
+    shape(shade(0.25), [0, 0], [l, t], [l, b], [0, 1]);
+    shape(shade(0.35), [1, 0], [r, t], [r, b], [1, 1]);
+    shape(shade(0.1), [0, 0], [1, 0], [r, t], [l, t]);
+    shape(shade(0.55), [0, 1], [l, b], [r, b], [1, 1]);
+    shape(shade(0.3, colours.lamp), [l, t], [r, t], [r, b], [l, b]);
+    shape(shade(0.85, colours.lamp), [0.42, 0.2], [0.58, 0.2], [0.55, 0.24], [0.45, 0.24]);
   });
 function dressRoom(owner) {
   if (dressed === owner) return;
@@ -11009,23 +11965,32 @@ function dressRoom(owner) {
   if (owner !== 'court') turned(group, metal, 0.95, 0.004, -0.9, 0.13, 0.012); // the drain
   // The door, with a small window to the corridor.
   block(group, dark, -1.55, 1.05, -2.57, 1.02, 2.14, 0.06);
-  block(group, wood, -1.55, 1.04, -2.54, 0.88, 2.04, 0.06);
-  const pane = block(
-    group,
-    new THREE.MeshBasicMaterial({ color: blend_(colours.lamp, PALETTE.background, 0.35) }),
-    -1.55,
-    1.62,
-    -2.5,
-    0.26,
-    0.2,
-    0.02,
-    false,
-  );
-  pane.castShadow = false;
-  for (const x of [-0.07, 0, 0.07]) block(group, dark, -1.55 + x, 1.62, -2.485, 0.012, 0.2, 0.012);
+  // Behind the leaf there is the corridor, which is seen only when the door stands open.
+  corridor = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 2.04), new THREE.MeshBasicMaterial({ map: passage(colours) }));
+  corridor.position.set(-1.55, 1.04, -2.535);
+  group.add(corridor);
+  doorLeaf = new THREE.Group();
+  doorLeaf.position.set(-1.99, 0, -2.5);
+  group.add(doorLeaf);
+  block(doorLeaf, wood, 0.44, 1.04, -0.02, 0.88, 2.04, 0.06);
+  const pane = new THREE.MeshBasicMaterial({ color: blend_(colours.lamp, PALETTE.background, 0.35) });
+  block(doorLeaf, pane, 0.44, 1.62, 0.02, 0.26, 0.2, 0.02, false);
+  for (const x of [-0.07, 0, 0.07]) block(doorLeaf, dark, 0.44 + x, 1.62, 0.035, 0.012, 0.2, 0.012);
   const knob = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 12), brass);
-  knob.position.set(-1.2, 1, -2.47);
-  group.add(knob);
+  knob.position.set(0.79, 1, 0.05);
+  doorLeaf.add(knob);
+  // The window is in the wall beside you, out of sight until a story ends.
+  skyPane = new THREE.MeshBasicMaterial({ color: '#000000' });
+  block(group, skyPane, -2.595, 1.75, -1.2, 0.01, 1.1, 0.86, false);
+  for (const [y, z, h, d] of [
+    [2.33, -1.2, 0.06, 1],
+    [1.17, -1.2, 0.07, 1.06],
+    [1.75, -1.66, 1.2, 0.06],
+    [1.75, -0.74, 1.2, 0.06],
+    [1.75, -1.2, 1.1, 0.03],
+    [1.85, -1.2, 0.03, 0.86],
+  ])
+    block(group, wood, -2.575, y, z, 0.07, h, d);
   // The table.
   block(group, wood, 0, TOP - 0.025, 0, 1.7, 0.05, 0.86);
   for (const [x, z] of [
@@ -11260,8 +12225,7 @@ function dressRoom(owner) {
       turned(group, brass, x, 0.8 + h + 0.03, -2.12, 0.014, 0.06);
     }
   }
-  if (folder) folder.visible = !['carrow', 'court'].includes(owner); // the one writes nothing down, in the other it is not you who writes
-  if (cup) cup.visible = owner !== 'court';
+  if (folder) layTable();
   scene.add(group);
   lamp.color.set(colours.lamp);
   bulb.color.set(colours.lamp);
@@ -11499,46 +12463,29 @@ function moveHands(dt, less) {
     });
   });
 }
-// ---- The prisoner: a jointed figure whose body says how things stand. Limbs are laid between points, so hands stay where they lie. ----
-const LOOKS = {
-  ilen: { skin: '#c99a7c', hair: '#3a2a20', style: 'short', cloth: '#3f566b', collar: '#d9d2c2', wide: 0.96, brow: '#33241b', age: 0 },
-  oda: { skin: '#d9ae92', hair: '#5b5855', style: 'bun', cloth: '#5c4a55', collar: '#8a7a80', wide: 1.05, brow: '#6d665f', age: 1 },
-  casp: { skin: '#8d5f43', hair: '#17120f', style: 'crop', cloth: '#6a5b3c', collar: '#b8ab8a', wide: 1, brow: '#17120f', age: 0 },
-  sela: { skin: '#a87552', hair: '#2a1d18', style: 'long', cloth: '#87908f', collar: '#6f8c8c', wide: 0.95, brow: '#241914', age: 0.5 },
-  pell: { skin: '#d8b49c', hair: '#8f8b84', style: 'crop', cloth: '#3a3d45', collar: '#e4e0d6', wide: 1.04, brow: '#8a857c', age: 1 },
-  harl: { skin: '#c48f72', hair: '#4a3022', style: 'crop', cloth: '#4b5148', collar: '#5f665a', wide: 1.16, brow: '#3b271c', age: 0.7 },
-  bram: { skin: '#b57f5c', hair: '#2b1c12', style: 'short', cloth: '#75684f', collar: '#c9bfa6', wide: 1.08, brow: '#2b1c12', age: 0.3 },
-  teya: { skin: '#e0b99f', hair: '#7a5236', style: 'bun', cloth: '#5a6b74', collar: '#cfd4d2', wide: 0.98, brow: '#6a4a33', age: 0.9 },
-  nell: { skin: '#c08a68', hair: '#1f1713', style: 'long', cloth: '#4d5a3f', collar: '#a59a7c', wide: 1.02, brow: '#1f1713', age: 0.3 },
-  anselm: { skin: '#dcb8a2', hair: '#6d6a66', style: 'crop', cloth: '#4a4552', collar: '#ecebe6', wide: 0.92, brow: '#5f5b56', age: 0.9 },
-  jory: { skin: '#d3a88c', hair: '#6b4a2c', style: 'short', cloth: '#6b3f3a', collar: '#d8c9a8', wide: 1.02, brow: '#5a3d25', age: 0.6 },
-  wyn: { skin: '#9a6a4c', hair: '#241a16', style: 'bun', cloth: '#3e4a5e', collar: '#e2ddd0', wide: 0.93, brow: '#241a16', age: 0 },
-  dov: { skin: '#b98565', hair: '#3b2f28', style: 'crop', cloth: '#6b4f36', collar: '#a08c6c', wide: 1.2, brow: '#33281f', age: 0.6 },
-  ines: { skin: '#a46d4d', hair: '#201613', style: 'bun', cloth: '#5d4a63', collar: '#dcd3e0', wide: 0.94, brow: '#201613', age: 0.3 },
-  matti: { skin: '#d6a98c', hair: '#c9c6bf', style: 'short', cloth: '#3c4f58', collar: '#9fa9a8', wide: 0.98, brow: '#b0aca4', age: 1 },
-  tam: { skin: '#c59475', hair: '#6e3b22', style: 'short', cloth: '#4d5d49', collar: '#e6e1d2', wide: 0.92, brow: '#5a301c', age: 0 },
-  stranger: { skin: '#cfa58b', hair: '#3a3430', style: 'short', cloth: '#2f3238', collar: '#dedbd2', wide: 1, brow: '#322c28', age: 0.4 },
-};
-
+// ---- The people: jointed figures whose bodies say how things stand. Limbs are laid between points, so hands stay where they lie.
+// What each of them looks like is data, in people.js. ----
 const gauss = (x, y, a, b, w, h = w) => Math.exp(-(((x - a) / w) ** 2) - ((y - b) / h) ** 2);
-function headShape(scale, cut) {
+const soft_ = THREE.MathUtils.smoothstep;
+function headShape(look, cut) {
   const ball = new THREE.SphereGeometry(1, 128, 88);
   const points = ball.attributes.position;
   const v = new THREE.Vector3();
+  const [size, width, hook] = look.nose;
   for (let i = 0; i < points.count; i++) {
     v.fromBufferAttribute(points, i);
     let { x, y, z } = v;
     const f = Math.max(0, z);
-    const jaw = y < -0.1 ? 1 - 0.3 * Math.min(1, (-0.1 - y) / 0.8) : 1;
-    x *= jaw * (1 - 0.07 * Math.max(0, y - 0.4));
+    const jaw = y < -0.1 ? 1 - look.jaw * Math.min(1, (-0.1 - y) / 0.8) : 1;
+    x *= jaw * (1 - 0.07 * Math.max(0, y - 0.4)) * (1 + look.cheek * gauss(0, y, 0, -0.38, 1, 0.3));
     if (y < 0) z *= 1 - 0.1 * -y * (z < 0 ? 2.5 : 0.4);
     let out =
-      0.2 * gauss(x, y, 0, -0.1, 0.1, 0.17) +
-      0.07 * gauss(x, y, 0, 0.12, 0.09, 0.2) +
-      0.045 * (gauss(x, y, -0.3, 0.27, 0.26, 0.08) + gauss(x, y, 0.3, 0.27, 0.26, 0.08)) -
+      0.2 * size * gauss(x, y, 0, -0.1, 0.125 * width, 0.17) +
+      0.07 * hook * gauss(x, y, 0, 0.12, 0.09, 0.2) +
+      0.045 * look.brow[0] * (gauss(x, y, -0.3, 0.27, 0.26, 0.08) + gauss(x, y, 0.3, 0.27, 0.26, 0.08)) -
       0.13 * (gauss(x, y, -0.37, 0.09, 0.19, 0.12) + gauss(x, y, 0.37, 0.09, 0.19, 0.12)) +
-      0.05 * (gauss(x, y, -0.5, -0.16, 0.2) + gauss(x, y, 0.5, -0.16, 0.2)) +
-      0.09 * gauss(x, y, 0, -0.78, 0.25, 0.16) +
+      (0.05 + look.cheek * 0.25) * (gauss(x, y, -0.5, -0.16, 0.2) + gauss(x, y, 0.5, -0.16, 0.2)) +
+      0.09 * look.chin * gauss(x, y, 0, -0.78, 0.25, 0.16) +
       0.05 * gauss(x, y, 0, -0.47, 0.22, 0.1) -
       0.03 * gauss(x, y, 0, -0.62, 0.25, 0.05);
     if (f > 0) z += out * Math.min(1, f * 1.6);
@@ -11547,7 +12494,7 @@ function headShape(scale, cut) {
       y = y * cut + 0.02;
       z *= cut;
     }
-    points.setXYZ(i, x * 0.079 * scale, y * 0.112, z * 0.093);
+    points.setXYZ(i, x * 0.079, y * 0.112, z * 0.093);
   }
   ball.computeVertexNormals();
   return ball;
@@ -11555,6 +12502,7 @@ function headShape(scale, cut) {
 
 const LIMB = new THREE.CapsuleGeometry(1, 1, 8, 20);
 const UP = new THREE.Vector3(0, 1, 0);
+const ALONG = new THREE.Vector3(1, 0, 0);
 const between = (m, a, b, r) => {
   const d = b.clone().sub(a);
   const n = d.length();
@@ -11563,149 +12511,471 @@ const between = (m, a, b, r) => {
   m.scale.set(r, n / 3 + r * 0.6, r);
 };
 
-let man = null;
-// In the last chapter someone else sits there and asks: no handcuffs, and the lamp keeps the face dark. In the court nobody
-// across from you wears them either (free).
-function seat(id, asks = false, free = asks) {
-  if (man?.id === id && man.asks === asks && man.free === free) return;
-  if (man) scene.remove(man.group);
-  const appearance = LOOKS[id];
-  const tone = blend_(appearance.skin, PALETTE.foreground, 0.06);
-  const skin = matt(tone, 0.6);
-  const cloth = matt(blend_(appearance.cloth, PALETTE.background, 0.12), 0.95);
-  const collar = matt(blend_(appearance.collar, appearance.cloth, 0.45), 0.9);
-  const hair = matt(appearance.hair, 0.85, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  const wood = matt(ROOMS[dressed].wood, 0.7);
-  const group = new THREE.Group();
-  scene.add(group);
-  const chair = new THREE.Group();
-  block(chair, wood, 0, 0.44, -0.86, 0.46, 0.04, 0.44);
-  for (const x of [-0.2, 0.2]) {
-    block(chair, wood, x, 0.7, -1.09, 0.04, 1.0, 0.04);
-    block(chair, wood, x, 0.22, -0.68, 0.04, 0.44, 0.04);
-  }
-  for (const y of [0.78, 0.98, 1.14]) block(chair, wood, 0, y, -1.09, 0.4, 0.06, 0.025);
-  group.add(chair);
-  const hips = new THREE.Group();
-  hips.position.set(0, 0.5, -0.84);
-  group.add(hips);
-  const trunk = new THREE.Mesh(
+const part = (parent, geometry, material, x = 0, y = 0, z = 0) => {
+  const m = new THREE.Mesh(geometry, material);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  parent.add(m);
+  return m;
+};
+
+const tube = (points, r, n = 16) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(a => new THREE.Vector3(...a))), n, r, 8);
+
+// ---- The body and what is worn on it. The trunk is turned on a lathe; clothes are strips around it, from one angle to another,
+// where 0 is the middle of the chest. ----
+const TRUNK = [
+  [0.001, -0.06],
+  [0.15, -0.05],
+  [0.165, 0.02],
+  [0.15, 0.14],
+  [0.158, 0.26],
+  [0.178, 0.37],
+  [0.178, 0.44],
+  [0.145, 0.5],
+  [0.08, 0.535],
+  [0.05, 0.55],
+  [0.001, 0.552],
+];
+
+function bodyOf(look) {
+  const around = (y, grow = 1) => {
+    const at = Math.max(
+      1,
+      TRUNK.findIndex(([, top]) => top >= y),
+    );
+    const [[r0, y0], [r1, y1]] = [TRUNK[at - 1], TRUNK[at]];
+    return (r0 + ((r1 - r0) * (y - y0)) / (y1 - y0) + look.heavy * gauss(0, y, 0, 0.12, 1, 0.13)) * grow;
+  };
+  const scale = [1.08 * look.wide, 1, 0.68 * (1 + look.heavy * 2.5)];
+  // A point on the clothes, in the measure of the chest.
+  const at = (phi, y, grow = 1.05) => {
+    const r = around(y, grow);
+    return [r * Math.sin(phi) * scale[0], y * look.tall, r * Math.cos(phi) * scale[2]];
+  };
+  const strip = (from, to, y0, y1, grow) => {
+    const [rows, steps] = [22, 36];
+    const points = [];
+    const uv = [];
+    const index = [];
+    for (let i = 0; i <= rows; i++) {
+      const y = y0 + ((y1 - y0) * i) / rows;
+      const [a, b] = [from, to].map(edge => (typeof edge === 'function' ? edge(y) : edge));
+      for (let k = 0; k <= steps; k++) {
+        points.push(...at(a + ((b - a) * k) / steps, y, grow));
+        uv.push(k / steps, i / rows);
+        if (i < rows && k < steps) {
+          const n = i * (steps + 1) + k;
+          index.push(n, n + 1, n + steps + 1, n + 1, n + steps + 2, n + steps + 1);
+        }
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(index);
+    g.computeVertexNormals();
+    return g;
+  };
+  return { around, at, strip, scale };
+}
+
+const jersey = (a, b) =>
+  drawn(8, 256, (ink, wide, high) => {
+    ink.fillStyle = a;
+    ink.fillRect(0, 0, wide, high);
+    ink.fillStyle = b;
+    for (let y = 0; y < high; y += 32) ink.fillRect(0, y, wide, 15);
+  });
+const cloth_ = colour => matt(blend_(colour, PALETTE.background, 0.08), 0.95, { side: THREE.DoubleSide });
+// How each kind of jacket is open at the front: the angle at a height.
+const OPEN = {
+  coat: y => 0.1 + 0.75 * soft_(y, 0.24, 0.52),
+  jacket: y => 0.02 + 0.8 * soft_(y, 0.16, 0.5),
+  cardigan: y => 0.12 + 0.55 * soft_(y, 0.3, 0.53),
+  waistcoat: y => 0.02 + 0.95 * soft_(y, 0.22, 0.5),
+  robe: y => 0.03 + 0.5 * soft_(y, 0.36, 0.53),
+};
+
+// Dresses the trunk, and says what the arms are covered with.
+function dress(chest, look, standing) {
+  const body = bodyOf(look);
+  const cloth = cloth_(look.cloth);
+  const shirt = cloth_(look.shirt);
+  const trim = cloth_(look.trim);
+  const wears = name => look.wears.includes(name);
+  const over = OPEN[look.top];
+  const on = (from, to, y0, y1, grow, material) => {
+    const m = part(chest, body.strip(from, to, y0, y1, grow), material);
+    m.receiveShadow = true;
+    return m;
+  };
+  const button = (phi, y, material, size = 0.0085) => {
+    const b = part(chest, new THREE.SphereGeometry(size, 12, 8), material, ...body.at(phi, y, 1.06));
+    b.scale.z = 0.5;
+  };
+  const inner =
+    look.top === 'striped' ? matt('#ffffff', 0.95, { map: jersey(look.cloth, look.shirt) }) : over || look.top === 'apron' ? shirt : cloth;
+  const trunk = part(
+    chest,
     new THREE.LatheGeometry(
-      [
-        [0.001, -0.06],
-        [0.15, -0.05],
-        [0.165, 0.02],
-        [0.15, 0.14],
-        [0.158, 0.26],
-        [0.178, 0.37],
-        [0.178, 0.44],
-        [0.145, 0.5],
-        [0.08, 0.535],
-        [0.05, 0.55],
-        [0.001, 0.552],
-      ].map(([r, y]) => new THREE.Vector2(r, y)),
+      TRUNK.map(([r, y]) => new THREE.Vector2(r < 0.01 ? r : body.around(y), y * look.tall)),
       40,
     ),
-    cloth,
+    inner,
   );
-  trunk.scale.set(1.08 * appearance.wide, 1, 0.68);
-  trunk.castShadow = trunk.receiveShadow = true;
-  const chest = new THREE.Group();
-  chest.add(trunk);
-  hips.add(chest);
+  trunk.scale.set(...body.scale);
+  trunk.receiveShadow = true;
+  const sleeve = look.top === 'striped' || over ? (look.top === 'waistcoat' ? shirt : cloth) : inner;
+  const sleeves = look.top === 'striped' ? matt(look.cloth, 0.95) : sleeve;
   for (const x of [-1, 1]) {
-    const s = new THREE.Mesh(new THREE.SphereGeometry(0.056, 24, 18), cloth);
-    s.position.set(x * 0.168 * appearance.wide, 0.438, 0);
-    s.castShadow = true;
-    chest.add(s);
+    const s = part(
+      chest,
+      new THREE.SphereGeometry(0.056 * (0.6 + 0.4 * look.strong), 24, 18),
+      sleeves,
+      x * 0.168 * look.wide,
+      0.438 * look.tall,
+    );
+    if (wears('straps')) {
+      const strap = part(chest, BOX_, trim, x * 0.155 * look.wide, 0.492 * look.tall, 0);
+      strap.scale.set(0.085, 0.012, 0.045);
+      strap.rotation.z = -x * 0.35;
+    }
+    s.receiveShadow = true;
   }
-  const band = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.009, 12, 32).rotateX(Math.PI / 2), collar);
-  band.position.set(0, 0.548, 0.006);
+  if (over) {
+    on(over, y => Math.PI * 2 - over(y), -0.05, 0.525, 1.07, cloth);
+    // Lapels: the edge of the cloth, folded back.
+    if (look.top === 'coat' || look.top === 'jacket')
+      for (const side of [-1, 1])
+        on(
+          y => side * over(y),
+          y => side * (over(y) + 0.03 + 0.42 * gauss(0, y, 0, 0.42, 1, 0.1)),
+          0.2,
+          0.525,
+          1.1,
+          wears('collar') ? trim : matt(blend_(look.cloth, '#000000', 0.22), 0.95, { side: THREE.DoubleSide }),
+        );
+  }
+  const band = part(chest, new THREE.TorusGeometry(0.052 * look.strong ** 0.5, 0.009, 12, 32).rotateX(Math.PI / 2), over ? shirt : cloth);
+  band.position.set(0, 0.548 * look.tall, 0.006);
   band.scale.set(1, 1.2, 0.95);
-  chest.add(band);
-  for (let i = 0; i < 4; i++) {
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 12, 8), collar);
-    b.scale.z = 0.4;
-    b.position.set(0, 0.45 - i * 0.085, [0.12, 0.12, 0.109, 0.104][i] + 0.002);
-    chest.add(b);
+  const wings = (material, size = 1) => {
+    for (const side of [-1, 1]) {
+      const wing = part(chest, BOX_, material, side * 0.03, 0.535 * look.tall, 0.056);
+      wing.scale.set(0.045 * size, 0.022 * size, 0.005);
+      wing.rotation.set(-0.5, side * 0.45, -side * 0.55);
+    }
+  };
+  if (['jacket', 'waistcoat', 'shirt', 'blouse', 'apron', 'cardigan'].includes(look.top))
+    wings(over || look.top === 'apron' ? shirt : cloth, look.top === 'blouse' ? 1.35 : 1);
+  if (look.top === 'rollneck') {
+    const roll = part(chest, new THREE.CylinderGeometry(0.05, 0.058, 0.07, 28), cloth, 0, 0.575 * look.tall, 0.006);
+    roll.scale.z = 1.05;
   }
-  const neck = new THREE.Group();
-  neck.position.set(0, 0.53, 0.0);
-  chest.add(neck);
-  const throat = new THREE.Mesh(new THREE.CylinderGeometry(0.041, 0.05, 0.13, 24), skin);
-  throat.position.y = 0.045;
-  throat.castShadow = true;
-  neck.add(throat);
-  const head = new THREE.Group();
-  head.position.set(0, 0.192, 0.018);
-  head.scale.setScalar(1.13);
-  neck.add(head);
-  const faceGeo = headShape(appearance.wide);
-  const face = new THREE.Mesh(faceGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }));
-  faceGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(faceGeo.attributes.position.count * 3), 3));
+  if (look.top === 'jumper') {
+    const knit = part(chest, new THREE.TorusGeometry(0.062, 0.014, 12, 32).rotateX(Math.PI / 2), trim, 0, 0.535 * look.tall, 0.008);
+    knit.scale.set(1.05, 1.2, 1);
+    on(0, Math.PI * 2, -0.05, 0.02, 1.05, trim);
+  }
+  if (look.top === 'apron') {
+    on(-0.95, 0.95, -0.05, 0.36, 1.05, cloth);
+    for (const side of [-1, 1]) on(side * 0.6, side * 0.72, 0.35, 0.52, 1.05, trim);
+  }
+  if (['shirt', 'blouse'].includes(look.top)) for (let i = 0; i < 4; i++) button(0, 0.46 - i * 0.085, trim);
+  if (look.top === 'waistcoat') for (let i = 0; i < 4; i++) button(0.03, 0.2 - i * 0.055, trim, 0.0075);
+  if (wears('buttons') && over) for (const phi of [-0.52, 0.52]) for (let i = 0; i < 4; i++) button(phi, 0.3 - i * 0.075, trim, 0.011);
+  if (wears('tie')) {
+    on(
+      y => -0.06 - 0.1 * (1 - y / 0.5) ** 2,
+      y => 0.06 + 0.1 * (1 - y / 0.5) ** 2,
+      0.14,
+      0.5,
+      1.045,
+      matt(blend_(look.trim, PALETTE.background, 0.05), 0.6, { side: THREE.DoubleSide }),
+    );
+    const knot = part(chest, new THREE.SphereGeometry(0.015, 14, 10), trim, 0, 0.525 * look.tall, 0.066);
+    knot.scale.set(1, 1.2, 0.7);
+  }
+  if (wears('scarf')) {
+    const wound = part(chest, new THREE.TorusGeometry(0.064, 0.024, 14, 32).rotateX(Math.PI / 2), trim, 0, 0.55 * look.tall, 0.008);
+    wound.scale.set(1.05, 0.95, 1.1);
+    wound.rotation.z = 0.07;
+    on(0.12, 0.4, 0.28, 0.52, 1.14, trim);
+  }
+  if (wears('braces')) for (const side of [-1, 1]) on(side * 0.5, side * 0.66, -0.05, 0.5, 1.03, cloth_('#6b4a2c'));
+  if (wears('patch')) on(-0.95, -0.68, 0.18, 0.28, 1.09, cloth_('#4a4f6b'));
+  if (wears('flour'))
+    for (const [phi, y, size] of [
+      [1.02, 0.43, 0.1],
+      [-0.8, 0.3, 0.2],
+      [0.62, 0.16, 0.16],
+      [-1.05, 0.44, 0.08],
+    ])
+      on(
+        phi - size,
+        phi + size,
+        y - size * 0.18,
+        y + size * 0.18,
+        1.115,
+        matt(blend_(look.cloth, look.trim, 0.6), 1, { side: THREE.DoubleSide }),
+      );
+  if (wears('pocket')) {
+    on(0.62, 0.95, 0.3, 0.37, 1.085, trim);
+    const pen = part(chest, BOX_, matt('#22405e', 0.4), ...body.at(0.72, 0.385, 1.1));
+    pen.scale.set(0.006, 0.05, 0.006);
+  }
+  if (wears('handkerchief')) on(0.62, 0.82, 0.375, 0.405, 1.14, shirt);
+  if (wears('brooch')) button(0.45, 0.45, matt('#d8b04a', 0.3), 0.014);
+  if (wears('bands')) for (const side of [-1, 1]) on(side * 0.03, side * 0.17, 0.38, 0.52, 1.13, shirt);
+  if (standing) {
+    // Whoever stands is seen from top to toe: a long coat or an apron reaches the knees, a jacket only the hips.
+    const long = { coat: 0.5, robe: 0.72, apron: 0.5, blouse: 0.62, jacket: 0.17, cardigan: 0.17 }[look.top] ?? 0;
+    const round = body.around(-0.03, 1.07);
+    if (long) {
+      const skirt = part(chest, new THREE.CylinderGeometry(round, round + long * 0.09, long, 32, 1, true), cloth, 0, -0.03 - long / 2, 0);
+      skirt.scale.set(body.scale[0], 1, Math.max(body.scale[2], 1.05));
+    }
+    const seat_ = part(chest, new THREE.SphereGeometry(0.15, 24, 18), matt('#2c2e34', 0.95), 0, -0.06, 0);
+    seat_.scale.set(body.scale[0], 0.7, body.scale[2]);
+  }
+  return sleeves;
+}
+
+// ---- Hair: the head's own shape, a little larger, with the face cut out of it. Below the hair line it sinks under the skin, so
+// the edge is a clean one. ----
+// thick: how much larger. low: where it ends at the sides and behind. front: where it begins over the face.
+const HAIR = {
+  short: { thick: 1.1, low: -0.02, front: 0.066 },
+  parted: { thick: 1.1, low: -0.012, front: 0.07 },
+  crop: { thick: 1.045, low: 0.005, front: 0.066 },
+  shaved: { thick: 1.022, low: 0.004, front: 0.07 },
+  receding: { thick: 1.07, low: -0.022, front: 0.08 },
+  ring: { thick: 1.1, low: -0.035, front: 0.3 },
+  curls: { thick: 1.06, low: -0.01, front: 0.068 },
+  waves: { thick: 1.12, low: -0.035, front: 0.072 },
+  fringe: { thick: 1.11, low: -0.03, front: 0.058 },
+  bob: { thick: 1.12, low: -0.07, front: 0.048 },
+  set: { thick: 1.12, low: -0.06, front: 0.07 },
+  bun: { thick: 1.06, low: -0.03, front: 0.072 },
+  knot: { thick: 1.06, low: -0.045, front: 0.075 },
+  braid: { thick: 1.09, low: -0.05, front: 0.068 },
+  kerchief: { thick: 1.1, low: -0.06, front: 0.07 },
+};
+
+const hairLine = (style, x) => {
+  const { front } = HAIR[style];
+  if (style === 'parted') return front - Math.max(0, x + 0.02) * 0.35 - Math.max(0, Math.abs(x) - 0.046) * 2;
+  if (style === 'fringe') return front - 0.016 * Math.sin((x + 0.035) * 40) - Math.max(0, Math.abs(x) - 0.055) * 2.2;
+  if (style === 'bob') return front - Math.max(0, Math.abs(x) - 0.05) * 3;
+  if (style === 'receding') return front + Math.min(Math.abs(x), 0.045) * 0.45 - Math.max(0, Math.abs(x) - 0.058) * 3.4;
+  if (style === 'short') return front + 0.004 * Math.sin(x * 90 + 1) - Math.max(0, Math.abs(x) - 0.046) * 2.2;
+  return front - Math.max(0, Math.abs(x) - 0.046) * 2.2;
+};
+
+const hairMatt = colour => matt(colour, 0.85, { polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2 });
+function shell(look, thick, shows) {
+  const g = headShape(look, thick);
+  const sunk = 0.88 / thick;
+  const points = g.attributes.position;
+  const seen = [];
+  for (let i = 0; i < points.count; i++) {
+    const [x, y, z] = [points.getX(i), points.getY(i), points.getZ(i)];
+    const shown = shows(x, y, z);
+    const k = sunk + (1 - sunk) * shown;
+    seen.push(shown > 0);
+    points.setXYZ(i, x * k, y * k, z * k);
+  }
+  // What lies wholly under the skin is left out.
+  const all = [...g.index.array];
+  g.setIndex(all.filter((_, n) => [0, 1, 2].some(at => seen[all[n - (n % 3) + at]])));
+  g.computeVertexNormals();
+  return g;
+}
+
+function growHair(head, look, colour) {
+  const { style } = look;
+  const { thick, low } = HAIR[style];
+  const hair = hairMatt(style === 'shaved' ? blend_(colour, look.skin, 0.45) : colour);
+  const cap = (th, line, material) =>
+    part(
+      head,
+      shell(look, th, (x, y, z) => {
+        const edge = THREE.MathUtils.lerp(low, line(x), soft_(z, -0.028, 0.03));
+        const top = style === 'ring' ? 1 - soft_(y, 0.045, 0.06) : 1;
+        return soft_(y, edge - 0.007, edge + 0.006) * top;
+      }),
+      material,
+    );
+  const ball = (x, y, z, r, sx = 1, sy = 1, sz = 1) => {
+    const b = part(head, new THREE.SphereGeometry(r, 20, 16), hair, x, y, z);
+    b.scale.set(sx, sy, sz);
+    return b;
+  };
+  if (style === 'kerchief') {
+    cap(1.05, () => 0.058, hair);
+    const scarf = hairMatt(look.trim);
+    cap(thick, x => hairLine(style, x), scarf);
+    // Tied in front, as for work.
+    for (const side of [-1, 1]) {
+      const end = part(head, new THREE.SphereGeometry(0.017, 16, 12), scarf, side * 0.02, 0.098, 0.066);
+      end.scale.set(1.3, 0.55, 0.6);
+      end.rotation.z = side * 0.6;
+    }
+    part(head, new THREE.SphereGeometry(0.0105, 14, 10), scarf, 0, 0.09, 0.07);
+    return;
+  }
+  cap(thick, x => hairLine(style, x), hair);
+  if (style === 'bun') ball(0, 0.128, -0.02, 0.042, 1.05, 0.85, 1);
+  if (style === 'knot') {
+    ball(0, -0.03, -0.112, 0.036);
+    part(
+      head,
+      tube(
+        [
+          [0.02, 0.077, 0.07],
+          [0.03, 0.1, 0.045],
+          [0.034, 0.112, -0.01],
+        ],
+        0.008,
+      ),
+      hairMatt('#857d75'),
+    );
+  }
+  if (style === 'parted') ball(0.02, 0.088, 0.03, 0.05, 1.15, 0.6, 1);
+  if (style === 'fringe') {
+    ball(-0.02, 0.09, 0.04, 0.048, 1.25, 0.6, 1);
+    for (const [x, y, r] of [
+      [-0.045, 0.06, 0.017],
+      [-0.022, 0.056, 0.018],
+      [0.004, 0.061, 0.017],
+    ])
+      ball(x, y, 0.079 - Math.abs(x) * 0.35, r, 1, 1.5, 0.6).rotation.z = 0.5;
+    for (const x of [-1, 1]) ball(x * 0.079, 0, -0.01, 0.02, 0.6, 1.6, 1.3);
+  }
+  if (style === 'waves') {
+    for (const [x, y, z, r] of [
+      [-0.04, 0.092, 0.045, 0.036],
+      [0.005, 0.1, 0.048, 0.04],
+      [0.045, 0.088, 0.04, 0.034],
+      [-0.075, 0.05, 0, 0.03],
+      [0.077, 0.045, 0, 0.03],
+      [-0.08, 0.005, -0.02, 0.027],
+      [0.08, 0, -0.02, 0.027],
+    ])
+      ball(x, y, z, r, 1, 0.9, 1);
+  }
+  if (style === 'bob')
+    for (const x of [-1, 1]) {
+      const side = part(head, new THREE.CapsuleGeometry(0.026, 0.085, 8, 18), hair, x * 0.076, -0.03, 0.002);
+      side.scale.set(0.75, 1, 1.9);
+    }
+  if (style === 'set')
+    for (const x of [-1, 1])
+      for (const [dx, y, z, r] of [
+        [0.066, 0.06, 0.035, 0.026],
+        [0.078, 0.028, 0.022, 0.026],
+        [0.083, -0.006, 0.01, 0.025],
+        [0.082, -0.04, 0.0, 0.026],
+        [0.072, -0.07, -0.012, 0.025],
+      ])
+        ball(x * dx, y, z, r, 0.85, 0.75, 1.3);
+  if (style === 'curls') {
+    for (let i = 0; i < 90; i++) {
+      // Evenly over the top of the head.
+      const up = 1 - (i / 90) * 1.05;
+      const turn_ = i * 2.39996;
+      const r = Math.sqrt(1 - up * up);
+      const [x, y, z] = [r * Math.sin(turn_) * 0.082, 0.004 + up * 0.112, r * Math.cos(turn_) * 0.09 - 0.004];
+      if (z > 0.02 && y < hairLine('curls', x) + 0.006) continue;
+      ball(x, y, z, 0.0165 + ((i * 7) % 5) * 0.0012);
+    }
+  }
+  if (style === 'braid')
+    for (let i = 0; i < 10; i++) {
+      const t = i / 9;
+      ball(
+        0.05 + 0.055 * Math.sin(t * 2.6),
+        -0.045 - t * 0.2,
+        -0.085 + 0.155 * soft_(t, 0, 0.7),
+        0.021 - t * 0.006,
+        1.15,
+        0.85,
+        1,
+      ).rotation.z = i % 2 ? 0.5 : -0.5;
+    }
+}
+
+function growBeard(head, look, colour) {
+  const { beard } = look;
+  const hair = hairMatt(colour);
+  if (['beard', 'long', 'goatee'].includes(beard)) {
+    const goatee = beard === 'goatee';
+    const g = shell(look, goatee ? 1.06 : 1.09, (x, y, z) => {
+      const aside = Math.abs(x);
+      const edge = goatee ? -0.07 : -0.071 + 0.062 * soft_(aside, 0.024, 0.062);
+      return soft_(edge - y, -0.003, 0.006) * (goatee ? 1 - soft_(aside, 0.024, 0.031) : soft_(z, -0.03, 0));
+    });
+    if (beard === 'long') {
+      const points = g.attributes.position;
+      for (let i = 0; i < points.count; i++) {
+        const y = points.getY(i);
+        if (y < -0.08) points.setY(i, y - (-0.08 - y) * 1.6);
+      }
+      g.computeVertexNormals();
+    }
+    part(head, g, hair);
+  }
+  if (['beard', 'long', 'goatee', 'moustache', 'walrus'].includes(beard))
+    for (const side of [-1, 1]) {
+      const big = beard === 'walrus';
+      const m = part(
+        head,
+        tube(
+          [
+            [side * 0.001, -0.037, 0.0925],
+            [side * 0.012, -0.0385, 0.0905],
+            [side * 0.025, big ? -0.052 : -0.0455, 0.079],
+            ...(big ? [[side * 0.032, -0.068, 0.07]] : []),
+          ],
+          big ? 0.0085 : beard === 'moustache' ? 0.0058 : 0.0048,
+        ),
+        hair,
+      );
+      m.scale.z = 1.02;
+    }
+}
+
+function buildFace(head, look, skin, tone, colour) {
+  const shape = headShape(look);
+  const face = new THREE.Mesh(shape, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }));
+  shape.setAttribute('color', new THREE.BufferAttribute(new Float32Array(shape.attributes.position.count * 3), 3));
   face.castShadow = face.receiveShadow = true;
   head.add(face);
   for (const x of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.02, 18, 14), skin);
+    const ear = part(head, new THREE.SphereGeometry(0.02 * look.ears, 18, 14), skin, x * 0.079, 0, -0.004);
     ear.scale.set(0.42, 1.2, 0.8);
-    ear.position.set(x * 0.079 * appearance.wide, 0.0, -0.004);
-    ear.rotation.y = x * 0.35;
-    head.add(ear);
+    ear.rotation.y = x * (0.35 - (look.ears - 1) * 1.5);
   }
-  // Hair is the head's own shape, a little larger, with the face cut out of it.
-  // Below the hair line it sinks under the skin, so the edge is a clean one.
-  const thick = appearance.style === 'crop' ? 1.045 : 1.1;
-  const cap = headShape(appearance.wide * 1.02, thick);
-  const sunk = 0.88 / thick;
-  const cp = cap.attributes.position;
-  const low = { short: -0.02, crop: 0.005, bun: -0.045, long: -0.1 }[appearance.style];
-  const soft = THREE.MathUtils.smoothstep;
-  for (let i = 0; i < cp.count; i++) {
-    const x = cp.getX(i);
-    const y = cp.getY(i);
-    const z = cp.getZ(i);
-    const front = 0.066 + (appearance.style === 'short' ? 0.004 * Math.sin(x * 90 + 1) : 0) - Math.max(0, Math.abs(x) - 0.046) * 2.2;
-    const line = THREE.MathUtils.lerp(low, front, soft(z, -0.028, 0.03));
-    const k = sunk + (1 - sunk) * soft(y, line - 0.007, line + 0.006);
-    cp.setXYZ(i, x * k, y * k, z * k);
-  }
-  cap.computeVertexNormals();
-  const hairs = new THREE.Mesh(cap, hair);
-  hairs.castShadow = true;
-  head.add(hairs);
-  if (appearance.style === 'bun') {
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.042, 24, 18), hair);
-    b.position.set(0, 0.075, -0.1);
-    b.castShadow = true;
-    head.add(b);
-  }
-  if (appearance.style === 'long')
-    for (const x of [-1, 1]) {
-      const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, 0.12, 8, 18), hair);
-      b.position.set(x * 0.072, -0.055, -0.04);
-      b.rotation.z = x * 0.08;
-      b.scale.set(0.8, 1, 1.5);
-      b.castShadow = true;
-      head.add(b);
-    }
   const eyes = [];
   const lids = [];
   const brows = [];
   const white = matt('#e2dcd3', 0.25);
-  const iris = matt(appearance.age ? '#4d6470' : '#3a2718', 0.2);
+  const iris = matt(look.iris, 0.2);
   const pupil = new THREE.MeshBasicMaterial({ color: '#080606' });
+  const [gap, size] = look.eye;
   for (const x of [-1, 1]) {
     const eye = new THREE.Group();
-    eye.position.set(x * 0.0295, 0.0085, 0.0712);
+    eye.position.set(x * 0.0295 * gap, 0.0085, 0.0712);
+    eye.scale.set(size, size, 1);
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.0128, 24, 18), white);
     const ring = new THREE.Mesh(new THREE.CircleGeometry(0.0062, 20), iris);
     const dot = new THREE.Mesh(new THREE.CircleGeometry(0.003, 16), pupil);
     ring.position.z = 0.0127;
     dot.position.z = 0.013;
-    const look = new THREE.Group();
-    look.add(ball, ring, dot);
-    eye.add(look);
-    eyes.push(look);
+    const gaze = new THREE.Group();
+    gaze.add(ball, ring, dot);
+    eye.add(gaze);
+    eyes.push(gaze);
     const lid = start => {
       const m = new THREE.Mesh(
         new THREE.SphereGeometry(0.0138, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2),
@@ -11717,38 +12987,37 @@ function seat(id, asks = false, free = asks) {
     };
     lids.push([lid(-0.2), lid(Math.PI)]);
     head.add(eye);
-    const bow = new THREE.CatmullRomCurve3(
+    const bow = tube(
       [
         [-0.017, -0.001, -0.004],
         [-0.006, 0.003, 0.002],
         [0.006, 0.003, 0.002],
         [0.017, -0.002, -0.006],
-      ].map(a => new THREE.Vector3(...a)),
+      ],
+      0.0028,
     );
-    const brow = new THREE.Mesh(new THREE.TubeGeometry(bow, 16, 0.0028, 8), matt(appearance.brow, 0.9));
-    brow.position.set(x * 0.031, 0.033, 0.0905);
+    const brow = new THREE.Mesh(bow, matt(blend_(colour, '#000000', 0.15), 0.9));
+    brow.position.set(x * 0.031 * gap, 0.033 + look.brow[2], 0.0905);
     brow.rotation.y = x * 0.35;
-    brow.scale.z = 0.7;
+    brow.scale.set(1, look.brow[0] * 1.15, 0.7);
     head.add(brow);
     brows.push(brow);
   }
   const mouth = new THREE.Group();
   mouth.position.set(0, -0.0515, 0.0875);
-  const lip = matt(blend_(tone, '#5a1f22', 0.55), 0.5);
+  const [, full, corner] = look.mouth;
+  const lip = matt(blend_(tone, '#5a1f22', 0.45 + 0.2 * full), 0.5);
   const bend = y =>
-    new THREE.TubeGeometry(
-      new THREE.CatmullRomCurve3(
-        [
-          [-0.021, -0.0022, -0.0075],
-          [-0.009, y, 0.0005],
-          [0, y * 0.7, 0.0015],
-          [0.009, y, 0.0005],
-          [0.021, -0.0022, -0.0075],
-        ].map(a => new THREE.Vector3(...a)),
-      ),
+    tube(
+      [
+        [-0.021, -0.0022 + corner, -0.0075],
+        [-0.009, y, 0.0005],
+        [0, y * 0.7, 0.0015],
+        [0.009, y, 0.0005],
+        [0.021, -0.0022 + corner, -0.0075],
+      ],
+      0.0031 * (0.45 + 0.55 * full),
       24,
-      0.0031,
-      8,
     );
   const upper = new THREE.Mesh(bend(0.0016), lip);
   const under = new THREE.Mesh(bend(-0.0022), lip);
@@ -11757,66 +13026,193 @@ function seat(id, asks = false, free = asks) {
   hole.position.z = -0.003;
   mouth.add(upper, under, hole);
   head.add(mouth);
+  if (look.wears.includes('glasses')) {
+    const wire = matt(look.style === 'bun' ? '#5a2f22' : '#22242a', 0.35);
+    for (const x of [-1, 1]) {
+      const lens = part(head, new THREE.TorusGeometry(0.0185, 0.0019, 8, 32), wire, x * 0.0295 * gap, 0.007, 0.0995);
+      lens.rotation.y = x * 0.14;
+      part(
+        head,
+        tube(
+          [
+            [x * 0.047, 0.01, 0.0965],
+            [x * 0.074, 0.01, 0.045],
+            [x * 0.083, 0.006, 0],
+          ],
+          0.0016,
+        ),
+        wire,
+      );
+    }
+    part(
+      head,
+      tube(
+        [
+          [-0.0115, 0.009, 0.1005],
+          [0, 0.014, 0.106],
+          [0.0115, 0.009, 0.1005],
+        ],
+        0.0019,
+      ),
+      wire,
+    );
+  }
+  return { face, eyes, lids, brows, mouth, upper, under, hole };
+}
+
+function buildArms(group, look, sleeve, skin) {
+  const wears = name => look.wears.includes(name);
+  const tips = wears('ink')
+    ? matt(blend_(look.skin, '#14161f', 0.88), 0.6)
+    : wears('redHands')
+      ? matt(blend_(look.skin, '#a83222', 0.6), 0.7)
+      : skin;
+  const thumb = wears('inkThumb') ? matt('#2f7a4a', 0.6) : tips;
+  const iron_ = matt('#8d939c', 0.3, { metalness: 0.7 });
+  const irons = [];
   const arms = [-1, 1].map(side => {
-    const upperArm = new THREE.Mesh(LIMB, cloth);
-    const fore = new THREE.Mesh(LIMB, cloth);
+    const upperArm = new THREE.Mesh(LIMB, sleeve);
+    const fore = new THREE.Mesh(LIMB, wears('rolled') ? skin : sleeve);
     const hand = new THREE.Group();
-    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.042, 24, 18), skin);
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.042, 24, 18), wears('redHands') ? tips : skin);
     palm.scale.set(0.85, 0.42, 1.05);
     hand.add(palm);
     const fingers = [];
     for (let i = 0; i < 4; i++) {
-      const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.0082, 0.05, 6, 12).rotateX(Math.PI / 2), skin);
+      const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.0082, 0.05, 6, 12).rotateX(Math.PI / 2), tips);
       f.position.set((i - 1.5) * 0.0172, 0, 0.055 - Math.abs(i - 1.3) * 0.004);
       f.castShadow = true;
       hand.add(f);
       fingers.push(f);
     }
-    const th = new THREE.Mesh(new THREE.CapsuleGeometry(0.0095, 0.034, 6, 12).rotateX(Math.PI / 2), skin);
+    const th = new THREE.Mesh(new THREE.CapsuleGeometry(0.0095, 0.034, 6, 12).rotateX(Math.PI / 2), side < 0 ? thumb : tips);
     th.position.set(-side * 0.036, 0, 0.022);
     th.rotation.y = -side * 0.6;
     hand.add(th);
-    const iron = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.0055, 10, 28), matt('#8d939c', 0.3, { metalness: 0.7 }));
+    const iron = new THREE.Mesh(new THREE.TorusGeometry(0.036 * look.strong ** 0.4, 0.0055, 10, 28), iron_);
     iron.position.z = -0.045;
     hand.add(iron);
+    irons.push(iron);
+    hand.scale.setScalar(0.55 + 0.45 * look.strong);
     for (const m of [upperArm, fore, palm]) m.castShadow = m.receiveShadow = true;
     group.add(upperArm, fore, hand);
-    return { side, upperArm, fore, hand, fingers };
+    const garter = wears('garters') && part(group, new THREE.TorusGeometry(0.042 * look.strong, 0.006, 8, 24), cloth_(look.trim));
+    return { side, upperArm, fore, hand, fingers, garter };
   });
-  const bar = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.006, 0.006, 0.2, 10).rotateZ(Math.PI / 2),
-    matt('#8d939c', 0.3, { metalness: 0.7 }),
-  );
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.2, 10).rotateZ(Math.PI / 2), iron_);
   group.add(bar);
+  irons.push(bar);
+  return { arms, bar, irons };
+}
+
+const chairMatt = () => matt(ROOMS[dressed].wood, 0.7);
+function buildChair(parent) {
+  const wood = chairMatt();
+  const chair = new THREE.Group();
+  block(chair, wood, 0, 0.44, -0.86, 0.46, 0.04, 0.44);
+  for (const x of [-0.2, 0.2]) {
+    block(chair, wood, x, 0.7, -1.09, 0.04, 1.0, 0.04);
+    block(chair, wood, x, 0.22, -0.68, 0.04, 0.44, 0.04);
+  }
+  for (const y of [0.78, 0.98, 1.14]) block(chair, wood, 0, y, -1.09, 0.4, 0.06, 0.025);
+  parent.add(chair);
+  return chair;
+}
+
+// One person, on the chair, or standing with the arms down.
+function makePerson(id, { years = 0, standing = false } = {}) {
+  const look = older(LOOKS[id], years);
+  const colour = blend_(look.hair, '#c4c1ba', look.grey ?? 0);
+  const tone = blend_(look.skin, PALETTE.foreground, 0.06);
+  const skin = matt(tone, 0.6);
+  const group = new THREE.Group();
+  const chair = standing ? null : buildChair(group);
+  const hips = new THREE.Group();
+  if (standing) hips.position.set(0, 0.86 * look.tall, 0);
+  else hips.position.set(look.sits.shift, 0.5, -0.84);
+  group.add(hips);
+  const chest = new THREE.Group();
+  hips.add(chest);
+  const sleeve = dress(chest, look, standing);
+  const neck = new THREE.Group();
+  neck.position.set(0, 0.53 * look.tall, 0);
+  chest.add(neck);
+  const thick = look.strong ** 0.6;
+  const throat = part(neck, new THREE.CylinderGeometry(0.041 * thick, 0.05 * thick, 0.13, 24), skin, 0, 0.045, 0);
+  throat.receiveShadow = true;
+  const head = new THREE.Group();
+  head.position.set(0, 0.192, 0.018);
+  head.scale.set(1.13 * look.head[0], 1.13 * look.head[1], 1.13);
+  neck.add(head);
+  const face = buildFace(head, look, skin, tone, colour);
+  growHair(head, look, colour);
+  growBeard(head, look, colour);
+  if (look.wears.includes('headband'))
+    part(head, new THREE.TorusGeometry(0.098, 0.0055, 8, 40, Math.PI), hairMatt('#1e1a1c'), 0, 0.02, 0.012).scale.set(0.97, 1.12, 1.6);
+  const { arms, bar, irons } = buildArms(group, look, sleeve, skin);
+  const trousers = matt('#2c2e34', 0.95);
   for (const x of [-1, 1]) {
-    const thigh = new THREE.Mesh(LIMB, matt('#2c2e34', 0.95));
-    const shin = new THREE.Mesh(LIMB, thigh.material);
-    between(thigh, new THREE.Vector3(x * 0.09, 0.5, -0.82), new THREE.Vector3(x * 0.13, 0.5, -0.42), 0.075);
-    between(shin, new THREE.Vector3(x * 0.13, 0.48, -0.42), new THREE.Vector3(x * 0.13, 0.06, -0.46), 0.055);
+    const thigh = new THREE.Mesh(LIMB, trousers);
+    const shin = new THREE.Mesh(LIMB, trousers);
+    const at = (side, y, z) => new THREE.Vector3(x * side, y, z);
+    const high = 0.86 * look.tall;
+    if (standing) {
+      between(thigh, at(0.085, high, 0), at(0.09, high / 2, 0.01), 0.068);
+      between(shin, at(0.09, high / 2, 0.01), at(0.095, 0.05, 0), 0.05);
+      part(group, new THREE.SphereGeometry(0.06, 18, 12), matt('#15161a', 0.5), x * 0.098, 0.035, 0.045).scale.set(0.75, 0.6, 1.7);
+    } else {
+      between(thigh, at(0.09, 0.5, -0.82), at(0.13, 0.5, -0.42), 0.075);
+      between(shin, at(0.13, 0.48, -0.42), at(0.13, 0.06, -0.46), 0.055);
+    }
     thigh.castShadow = shin.castShadow = true;
     group.add(thigh, shin);
   }
-  man = {
+  let drape = null;
+  if (look.wears.includes('coatOnArm') && !standing) {
+    // The coat of somebody else, with burns on its sleeves.
+    drape = new THREE.Group();
+    const wool = cloth_('#6b5136');
+    const burnt = matt('#17120f', 1);
+    part(drape, LIMB, wool).scale.set(0.07, 0.1, 0.06);
+    // It hangs down on both sides of the arm, folded once, with one sleeve over the edge.
+    for (const [x, y, z, turn, wide, long] of [
+      [0.01, 0.02, 0.055, 0.1, 0.075, 0.07],
+      [0.02, -0.05, 0.05, -0.15, 0.06, 0.055],
+      [0.07, 0.01, 0.02, 0.2, 0.045, 0.1],
+    ]) {
+      const fold = part(drape, LIMB, wool, x, y, z);
+      fold.scale.set(wide, long, 0.03);
+      fold.rotation.z = turn;
+    }
+    for (const [x, y, z, r] of [
+      [0.03, 0.07, 0.075, 0.024],
+      [-0.02, -0.02, 0.078, 0.03],
+      [0.03, -0.08, 0.07, 0.02],
+      [0.1, 0.03, 0.03, 0.022],
+    ])
+      part(drape, new THREE.SphereGeometry(r, 16, 12), burnt, x, y, z).scale.z = 0.4;
+    group.add(drape);
+  }
+  const person = {
     id,
-    asks,
-    free,
+    years,
+    standing,
+    asks: false,
+    free: false,
     group,
+    chair,
     chest,
     neck,
     head,
-    face,
-    eyes,
-    lids,
-    brows,
-    mouth,
-    upper,
-    under,
-    hole,
+    ...face,
     arms,
     bar,
+    irons,
+    drape,
     tone,
     skin,
-    L: appearance,
+    L: look,
+    hairColour: colour,
     now: { fear: 0.4, trust: 0.2, strength: 0.8 },
     breath: 0,
     hit: 0,
@@ -11827,32 +13223,37 @@ function seat(id, asks = false, free = asks) {
     wounds: -1,
     dead: 0,
   };
-  paintFace(0, false);
-  if (free)
-    group.traverse(o => {
-      if (o.material?.metalness > 0.3) o.visible = false;
-    });
+  paintFace(0, false, person);
+  return person;
+}
+
+let man = null;
+// In the last chapter someone else sits there and asks: no handcuffs, and the lamp keeps the face dark. In the court nobody
+// across from you wears them either (free), and years have gone by.
+function seat(id, asks = false, free = asks, years = 0) {
+  if (man?.id === id && man.asks === asks && man.free === free && man.years === years && man.room === dressed) return;
+  if (man) scene.remove(man.group);
+  man = makePerson(id, { years });
+  Object.assign(man, { asks, free, room: dressed });
+  scene.add(man.group);
+  if (free) for (const o of man.irons) o.visible = false;
   if (!asks) return;
   const dark = new THREE.MeshBasicMaterial({ color: '#101014' });
-  const lit = new Set(
-    arms.flatMap(a => {
-      const all = [];
-      a.hand.traverse(o => all.push(o));
-      return all;
-    }),
-  );
-  group.traverse(o => {
-    if (o.isMesh && !lit.has(o) && !chair.children.includes(o)) o.material = dark;
+  const lit = new Set();
+  for (const { hand } of man.arms) hand.traverse(o => lit.add(o));
+  man.chair.traverse(o => lit.add(o));
+  man.group.traverse(o => {
+    if (o.isMesh && !lit.has(o)) o.material = dark;
   });
-  for (const o of [...eyes, ...brows, mouth]) o.visible = false;
+  for (const o of [...man.eyes, ...man.brows, man.mouth]) o.visible = false;
 }
 
 // Skin, with bruises and blood that stay for as long as the session does.
-function paintFace(wounds, less) {
+function paintFace(wounds, less, man_ = man) {
   const key = less ? 0 : wounds;
-  if (man.wounds === key) return;
-  man.wounds = key;
-  const { face, L: appearance, tone } = man;
+  if (man_.wounds === key) return;
+  man_.wounds = key;
+  const { face, L: look, tone } = man_;
   const points = face.geometry.attributes.position;
   const colours = face.geometry.attributes.color;
   const colour = new THREE.Color();
@@ -11860,6 +13261,8 @@ function paintFace(wounds, less) {
   const bruise = blend_(tone, '#3d1240', 0.85);
   const blood = col('#8a0d10');
   const deep = blend_(tone, '#6b2f22', 0.45);
+  const stubble = blend_(man_.hairColour, '#2a2420', 0.4);
+  const freckle = col('#9a5430');
   for (let i = 0; i < points.count; i++) {
     const x = points.getX(i) / 0.079;
     const y = points.getY(i) / 0.112;
@@ -11872,17 +13275,23 @@ function paintFace(wounds, less) {
           0.28 * gauss(x, y, 0, -0.1, 0.13) +
           0.16 * (gauss(x, y, -0.5, -0.2, 0.2) + gauss(x, y, 0.5, -0.2, 0.2))),
     );
-    if (appearance.age)
+    if (look.lines)
       for (const at of [-1, 1])
         colour.lerp(
           deep,
           front *
             0.5 *
-            appearance.age *
+            look.lines *
             (gauss(x - at * 0.02 + (y + 0.3) * at * 0.5, y, at * 0.33, -0.34, 0.035, 0.18) +
               0.6 * gauss(x, y, at * 0.36, -0.06, 0.18, 0.022) +
               0.4 * gauss(x, y, 0, 0.5, 0.35, 0.018)),
         );
+    // A shadow of a beard, under the cheeks and around the mouth.
+    if (look.beard === 'stubble') colour.lerp(stubble, 0.42 * front * soft_(-y, 0.12, 0.42) * (1 - gauss(x, y, 0, -0.46, 0.26, 0.07)));
+    if (look.wears.includes('freckles')) {
+      const spot = Math.sin(x * 61 + Math.sin(y * 47) * 2) * Math.sin(y * 71 + Math.sin(x * 39) * 2);
+      colour.lerp(freckle, 0.5 * front * soft_(spot, 0.45, 0.8) * gauss(0, y, 0, -0.06, 1, 0.2));
+    }
     if (bruising) {
       colour.lerp(
         bruise,
@@ -11908,14 +13317,16 @@ function paintFace(wounds, less) {
     colours.setXYZ(i, colour.r, colour.g, colour.b);
   }
   colours.needsUpdate = true;
-  for (const lid of man.lids[1]) lid.material.color.copy(blend_(tone, '#6b2f22', 0.22)).lerp(bruise, bruising * 0.7);
+  for (const lid of man_.lids[1]) lid.material.color.copy(blend_(tone, '#6b2f22', 0.22)).lerp(bruise, bruising * 0.7);
 }
 
 const scratchShoulder = new THREE.Vector3();
 const scratchWrist = new THREE.Vector3();
-function livePrisoner(dt, session, less) {
-  const sitter = man;
+// Everybody moves by the same rules, from their own way of sitting.
+function livePrisoner(dt, session, less, sitter = man) {
   const now = sitter.now;
+  const { L: look } = sitter;
+  const own_ = look.sits;
   const ease = (k, to) => {
     now[k] = near_(now[k], to, 2.5, dt);
   };
@@ -11938,8 +13349,8 @@ function livePrisoner(dt, session, less) {
   const hit = Math.sin(sitter.hit * Math.PI) * (still ? 0.25 : 1);
   const shy = sitter.flinch;
   sitter.chest.rotation.set(
-    0.05 + weak * 0.3 + now.trust * 0.06 - shy * 0.2 - now.fear * 0.03 + dead * 0.38,
-    hit * 0.24,
+    0.05 + own_.lean * (1 - sitter.dead) + weak * 0.3 + now.trust * 0.06 - shy * 0.2 - now.fear * 0.03 + dead * 0.38,
+    own_.turn + hit * 0.24,
     hit * 0.1 + weak * 0.05 + shake_,
   );
   sitter.chest.scale.set(1 + inhale * 0.008, 1 + inhale * 0.01, 1 + inhale * 0.03);
@@ -11950,9 +13361,9 @@ function livePrisoner(dt, session, less) {
   const gaze = sitter.away * turn * live;
   now.gaze = near_(now.gaze ?? 0, gaze, 6, dt);
   sitter.neck.rotation.set(
-    0.06 + weak * 0.24 + now.fear * 0.14 - now.trust * 0.12 - shy * 0.06 + dead * 0.75 - inhale * 0.012,
-    now.gaze + hit * 0.75 + shy * 0.3,
-    hit * 0.4 + shy * 0.12 + weak * 0.08 + dead * 0.32,
+    0.06 + own_.nod - own_.lean * 0.7 + weak * 0.24 + now.fear * 0.14 - now.trust * 0.12 - shy * 0.06 + dead * 0.75 - inhale * 0.012,
+    now.gaze - own_.turn * 0.75 + hit * 0.75 + shy * 0.3,
+    own_.tip * live + hit * 0.4 + shy * 0.12 + weak * 0.08 + dead * 0.32,
   );
   sitter.head.rotation.x = -weak * 0.05 + shake_ * 4;
   const wide =
@@ -11966,8 +13377,8 @@ function livePrisoner(dt, session, less) {
   for (const e of sitter.eyes) e.rotation.set(weak * 0.1 + (1 - now.trust) * 0.16 - 0.05, now.gaze * 0.9, 0);
   sitter.brows.forEach((b, i) => {
     const x = i ? 1 : -1;
-    b.rotation.z = x * (-0.12 - now.fear * 0.42 - hit * 0.3 + (shy + hit) * 0.35) * live;
-    b.position.y = 0.033 + now.fear * 0.004 * live - (hit + shy) * 0.005;
+    b.rotation.z = x * (-0.12 - look.brow[1] - now.fear * 0.42 - hit * 0.3 + (shy + hit) * 0.35) * live;
+    b.position.y = 0.033 + look.brow[2] + now.fear * 0.004 * live - (hit + shy) * 0.005;
   });
   const open = clamp(
     (sitter.talk > 0 && !still ? 0.35 + 0.35 * Math.sin(sitter.talk * 17) * Math.sin(sitter.talk * 7.3) : 0) +
@@ -11982,15 +13393,26 @@ function livePrisoner(dt, session, less) {
   sitter.under.position.y = -0.0012 - open * 0.0085;
   sitter.hole.scale.y = 0.05 + open * 0.38;
   sitter.hole.position.y = -open * 0.003;
-  sitter.mouth.scale.x = 1 - open * 0.14 + shy * 0.1;
+  sitter.mouth.scale.x = look.mouth[0] * (1 - open * 0.14 + shy * 0.1);
+  if (sitter.standing) {
+    hangArms(sitter);
+    return;
+  }
   paintFace(sitter.asks ? 0 : session.blows + (session.harl ? 2 : 0) + (PEOPLE[sitter.id].hurt ? 1 : 0), less);
   // Arms: the shoulder moves with the body, the hand stays on the table, the elbow finds its place between them.
   sitter.group.updateMatrixWorld(true);
   const pull = now.fear * 0.05 + shy * 0.07 + hit * 0.05;
-  for (const { side, upperArm, fore, hand, fingers } of sitter.arms) {
-    const shoulder = sitter.chest.localToWorld(scratchShoulder.set(side * 0.178 * sitter.L.wide, 0.435, 0)).clone();
+  const room = Math.max(own_.hands, (cup.userData.given ?? 0) * 0.088); // a cup between the hands needs its place
+  for (const { side, upperArm, fore, hand, fingers, garter } of sitter.arms) {
+    const shoulder = sitter.group.worldToLocal(
+      sitter.chest.localToWorld(scratchShoulder.set(side * 0.178 * look.wide, 0.435 * look.tall, 0)).clone(),
+    );
     const wrist = scratchWrist
-      .set(side * (0.095 - now.fear * 0.012) + shake_ * 1.5, TOP + 0.024, -0.26 - pull - dead * 0.02 - weak * 0.03)
+      .set(
+        side * (room - now.fear * 0.01) + own_.shift * 0.5 + shake_ * 1.5,
+        TOP + 0.024,
+        -0.26 + own_.reach + side * own_.skew - pull - dead * 0.02 - weak * 0.03,
+      )
       .clone();
     const to = wrist.clone().add(new THREE.Vector3(side * 0.012, 0.012, -0.05));
     const span = to.clone().sub(shoulder);
@@ -11999,8 +13421,17 @@ function livePrisoner(dt, session, less) {
     const out = Math.sqrt(Math.max(0, 0.305 ** 2 - (far / 2) ** 2));
     const elbow = mid.add(new THREE.Vector3(side * 0.75, -0.62, -0.2).normalize().multiplyScalar(out));
     elbow.y = Math.max(elbow.y, to.y - 0.02 + Math.max(0, elbow.z + 0.48) * 0.2);
-    between(upperArm, shoulder, elbow, 0.047);
-    between(fore, elbow, to, 0.036);
+    between(upperArm, shoulder, elbow, 0.047 * look.strong);
+    between(fore, elbow, to, 0.036 * look.strong);
+    if (garter) {
+      garter.position.copy(shoulder).lerp(elbow, 0.75);
+      garter.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), elbow.clone().sub(shoulder).normalize());
+    }
+    if (sitter.drape && side > 0) {
+      sitter.drape.position.copy(elbow).lerp(to, 0.5);
+      sitter.drape.position.y += 0.012;
+      sitter.drape.quaternion.setFromUnitVectors(UP, to.clone().sub(elbow).normalize());
+    }
     hand.position.copy(wrist);
     hand.rotation.set(0.05, -side * (0.25 + now.fear * 0.1), 0);
     fingers.forEach((finger, i) => {
@@ -12008,9 +13439,324 @@ function livePrisoner(dt, session, less) {
       finger.position.y = -now.fear * 0.008;
     });
   }
-  sitter.bar.position.copy(sitter.arms[0].hand.position).add(sitter.arms[1].hand.position).multiplyScalar(0.5);
-  sitter.bar.position.z -= 0.045;
-  sitter.bar.scale.x = 0.7;
+  // The bar reaches from one wrist to the other, however far apart they lie.
+  const [left, right] = sitter.arms.map(({ hand }) =>
+    new THREE.Vector3(0, 0, -0.045).multiply(hand.scale).applyEuler(hand.rotation).add(hand.position),
+  );
+  const reach = right.clone().sub(left);
+  sitter.bar.position.copy(left).add(right).multiplyScalar(0.5);
+  sitter.bar.scale.x = Math.max(0.1, reach.length() - 0.05) / 0.2;
+  sitter.bar.quaternion.setFromUnitVectors(ALONG, reach.normalize());
+}
+
+// Somebody who stands lets the arms hang, or holds them in front to carry something.
+function hangArms(sitter) {
+  const { L: look, group, chest, holds } = sitter;
+  group.updateMatrixWorld(true);
+  for (const { side, upperArm, fore, hand, fingers } of sitter.arms) {
+    const at = (x, y, z) => new THREE.Vector3(side * x * look.wide, y * look.tall, z);
+    const shoulder = group.worldToLocal(chest.localToWorld(new THREE.Vector3(side * 0.178 * look.wide, 0.435 * look.tall, 0)));
+    const elbow = holds ? at(0.22, 1.02, 0) : at(0.235, 1.01, -0.03);
+    const wrist = holds ? at(0.09, 1.04, 0.24) : at(0.235, 0.78, 0.04);
+    between(upperArm, shoulder, elbow, 0.047 * look.strong);
+    between(fore, elbow, wrist, 0.036 * look.strong);
+    hand.position.copy(wrist);
+    hand.rotation.set(holds ? 0 : 1.45, holds ? -side * 0.6 : 0, 0);
+    for (const finger of fingers) finger.rotation.x = 0.2;
+  }
+}
+// ---- The last picture of a story, before the words: the room as the ending leaves it. What it shows is data, in closing.js. ----
+let closing = null; // { scene, t, left, group, chair, people } from the end of a story until the next one begins
+const closingNow = () => !!closing && closing.left > 0;
+
+const paperMatt = (paint, w = 128, h = 176) => matt('#ffffff', 0.95, { map: drawn(w, h, paint), side: THREE.DoubleSide });
+const page_ = (ink, wide, high) => {
+  ink.fillStyle = '#e9e3d2';
+  ink.fillRect(0, 0, wide, high);
+};
+
+const written = (ink, wide, high) => {
+  page_(ink, wide, high);
+  ink.strokeStyle = '#3a3f55';
+  ink.lineWidth = 1.6;
+  for (let i = 0; i < 15; i++) {
+    ink.beginPath();
+    for (let x = 12; x < wide - 12 - ((i * 37) % 30); x += 3) ink.lineTo(x, 16 + i * 10.5 + Math.sin(x * 1.7 + i * 5) * 1.8);
+    ink.stroke();
+  }
+};
+
+const struckOut = (ink, wide, high) => {
+  written(ink, wide, high);
+  ink.strokeStyle = '#a3151b';
+  ink.lineWidth = 4;
+  for (let i = 0; i < 15; i++) {
+    ink.beginPath();
+    ink.moveTo(8, 17 + i * 10.5);
+    ink.lineTo(wide - 8, 15 + i * 10.5 + (i % 3));
+    ink.stroke();
+  }
+};
+
+const sheet = (group, paint, x, y, z, turn, size = 1) => {
+  const m = part(group, new THREE.PlaneGeometry(0.21 * size, 0.29 * size).rotateX(-Math.PI / 2), paperMatt(paint), x, y, z);
+  m.rotation.y = turn;
+  m.castShadow = false;
+  m.receiveShadow = true;
+  return m;
+};
+
+const pile = (group, x, y, z, many) => {
+  for (let i = 0; i < many; i++) {
+    const f = block(group, matt(blend_('#b59a68', i % 2 ? '#8c6f45' : '#d3bd90', 0.4), 0.9), x, y + 0.016 + i * 0.03, z, 0.24, 0.026, 0.32);
+    f.rotation.y = Math.sin(i * 2.3) * 0.25;
+    block(f, matt('#e9e3d2', 0.95), 0.012, 0, 0.012, 1, 0.6, 1);
+  }
+};
+
+const telephone = (group, x, z) => {
+  const black = matt('#17181c', 0.3);
+  const phone = new THREE.Group();
+  block(phone, black, 0, 0.05, 0, 0.2, 0.1, 0.17);
+  block(phone, black, 0, 0.125, -0.02, 0.24, 0.035, 0.05);
+  for (const side of [-1, 1]) turned(phone, black, side * 0.1, 0.112, -0.02, 0.033, 0.03);
+  const dial = turned(phone, matt('#a8803a', 0.35), 0, 0.07, 0.088, 0.045, 0.012);
+  dial.rotation.x = Math.PI / 2 - 0.15;
+  phone.position.set(x, TOP, z);
+  phone.scale.setScalar(1.15);
+  group.add(phone);
+  return phone;
+};
+
+const coat_ = (group, colour, x, y, z, turn = 0) => {
+  const wool = cloth_(colour);
+  const coat = new THREE.Group();
+  const body = part(coat, new THREE.CylinderGeometry(0.07, 0.19, 0.85, 24, 1, true), wool, 0, -0.45, 0);
+  body.scale.z = 0.55;
+  for (const side of [-1, 1]) {
+    const sleeve = part(coat, LIMB, wool, side * 0.14, -0.34, 0.02);
+    sleeve.scale.set(0.045, 0.17, 0.04);
+    sleeve.rotation.z = side * 0.14;
+  }
+  coat.position.set(x, y, z);
+  coat.rotation.y = turn;
+  group.add(coat);
+  return coat;
+};
+
+const THINGS = {
+  // The next file is the folder that always lies there.
+  folder: () => {},
+  hole(group) {
+    const wood = matt(blend_(ROOMS[dressed].wood, '#000000', 0.15), 0.8);
+    block(group, new THREE.MeshBasicMaterial({ color: '#050505' }), -2.59, 0.78, -1.2, 0.012, 0.24, 0.72, false);
+    for (const y of [0.63, 0.93]) block(group, wood, -2.58, y, -1.2, 0.03, 0.06, 0.9);
+    const board = block(group, wood, -2.38, 0.32, -0.55, 0.03, 0.72, 0.24);
+    board.rotation.set(0.1, 0, -0.5);
+  },
+  files(group) {
+    if (dressed === 'court') {
+      pile(group, 0.72, 1.285, -2.1, 5);
+      pile(group, 1.72, 1.285, -2.1, 3);
+      return;
+    }
+    pile(group, -2.3, 0, -1.35, 9);
+    pile(group, -1.95, 0, -1.05, 5);
+    pile(group, -2.25, 0, -0.92, 3);
+    for (const [x, z, turn] of [
+      [-1.6, -1.3, 0.5],
+      [-1.5, -0.85, -0.4],
+      [-1.85, -0.65, 1.2],
+    ])
+      sheet(group, written, x, 0.012, z, turn);
+  },
+  sheet(group) {
+    sheet(group, page_, 0, TOP + 0.003, 0.05, 0.1, 1.2);
+    const pen = part(group, new THREE.CylinderGeometry(0.0055, 0.0055, 0.15, 12), matt('#14161c', 0.3), 0.22, TOP + 0.006, 0.07);
+    pen.rotation.set(Math.PI / 2, 0, 0.25);
+  },
+  money(group) {
+    const note = paperMatt(
+      (ink, wide, high) => {
+        ink.fillStyle = '#b9c7a4';
+        ink.fillRect(0, 0, wide, high);
+        ink.strokeStyle = '#4d6a4a';
+        ink.lineWidth = 5;
+        ink.strokeRect(7, 7, wide - 14, high - 14);
+        ink.beginPath();
+        ink.arc(wide / 2, high / 2, 17, 0, 7);
+        ink.stroke();
+      },
+      150,
+      72,
+    );
+    const envelope = part(group, new THREE.PlaneGeometry(0.27, 0.16).rotateX(-Math.PI / 2), matt('#e8dcc0', 0.95), 0.16, TOP + 0.004, 0.13);
+    envelope.rotation.y = 0.35;
+    for (let i = 0; i < 5; i++) {
+      const m = part(
+        group,
+        new THREE.PlaneGeometry(0.17, 0.08).rotateX(-Math.PI / 2),
+        note,
+        0.04 - i * 0.03,
+        TOP + 0.007 + i * 0.002,
+        0.08 - i * 0.012,
+      );
+      m.rotation.y = 0.35 + i * 0.16;
+    }
+  },
+  typewriter(group) {
+    const metal = matt('#2c3a36', 0.4);
+    const machine = new THREE.Group();
+    block(machine, metal, 0, 0.04, 0, 0.34, 0.08, 0.32);
+    block(machine, metal, 0, 0.11, -0.07, 0.32, 0.08, 0.15);
+    const roller = turned(machine, matt('#111214', 0.6), 0, 0.17, -0.09, 0.024, 0.4);
+    roller.rotation.z = Math.PI / 2;
+    for (let row = 0; row < 3; row++)
+      for (let i = 0; i < 9; i++) turned(machine, matt('#d9d6cc', 0.5), (i - 4) * 0.032, 0.088, 0.045 + row * 0.036, 0.011, 0.012);
+    const paper = part(machine, new THREE.PlaneGeometry(0.21, 0.2), paperMatt(written, 128, 120), 0, 0.27, -0.11);
+    paper.rotation.x = -0.15;
+    // It is turned to whoever sits here.
+    machine.position.set(0, TOP, 0.05);
+    machine.rotation.y = 0.12;
+    group.add(machine);
+  },
+  hooks(group) {
+    block(group, matt(blend_(ROOMS[dressed].wood, '#000000', 0.3), 0.7), 0.55, 1.78, -2.57, 0.9, 0.09, 0.03);
+    for (const x of [0.3, 0.8]) turned(group, matt('#a8803a', 0.4), x, 1.76, -2.52, 0.014, 0.08).rotation.x = Math.PI / 2;
+    coat_(group, '#3f6b4f', 0.3, 1.74, -2.47);
+    coat_(group, '#3b3f4a', 0.8, 1.74, -2.47);
+  },
+  coins(group) {
+    const silver = matt('#c9ccd2', 0.3);
+    for (let i = 0; i < 11; i++)
+      turned(group, silver, 0.1 + ((i * 7) % 11) * 0.028, TOP + 0.004, -0.2 + ((i * 5) % 7) * 0.03, 0.014, 0.005);
+  },
+  struck(group) {
+    for (const [x, z, turn] of [
+      [-0.5, -0.08, 0.14],
+      [-0.25, 0.02, -0.08],
+      [0, -0.06, 0.05],
+      [0.26, 0.03, -0.12],
+      [0.51, -0.05, 0.1],
+    ])
+      sheet(group, struckOut, x, TOP + 0.003 + Math.abs(x) * 0.002, z, turn, 1.1);
+    const pen = part(group, new THREE.CylinderGeometry(0.006, 0.006, 0.16, 12), matt('#a3151b', 0.4), 0.16, TOP + 0.012, 0.26);
+    pen.rotation.set(0, 0.5, Math.PI / 2);
+  },
+  telephone(group) {
+    telephone(group, 0.08, 0.12);
+  },
+  glass(group) {
+    const glass = matt('#cfe3ea', 0.1, { transparent: true, opacity: 0.45 });
+    turned(group, glass, 0.15, TOP + 0.06, -0.2, 0.032, 0.12, 0.036);
+    turned(group, matt('#9fc3d0', 0.1, { transparent: true, opacity: 0.6 }), 0.15, TOP + 0.04, -0.2, 0.029, 0.075);
+  },
+};
+
+const HOME = { back: [1.5, 1.75, 3.5], aim: [-0.5, 1.35, -2.6], day: [-1.9, 2.3, 1.2], face: [0.12, 1.02, -0.18] };
+function beginClosing() {
+  endClosing();
+  dressRoom(roomNow());
+  const scene_ = closingOf(tale);
+  const group = new THREE.Group();
+  const when = tale.trial ? 'court' : tale.chapter === 'base' ? 'end' : null;
+  for (const thing of scene_.things) THINGS[thing](group);
+  if (scene_.chair !== 'none') {
+    const chair = buildChair(group);
+    if (scene_.chair === 'aside') {
+      chair.rotation.y = -0.55;
+      chair.position.set(0.3, 0, -0.35);
+    }
+  }
+  const people = scene_.people.map(([who, x, z, turn, carries]) => {
+    const act_ = CHAPTERS[0].acts.findIndex(a => a.cases.some(id => CASES[id].who === who));
+    const years = when && act_ >= 0 ? yearsSince(act_, when) : 0;
+    const person = makePerson(who, { years, standing: true });
+    for (const o of person.irons) o.visible = false;
+    person.group.position.set(x, 0, z);
+    person.group.rotation.y = turn;
+    person.holds = !!carries;
+    if (carries) {
+      coat_(person.group, '#3f6b4f', -0.1, 1.1, 0.25, 0.3).scale.setScalar(0.8);
+      coat_(person.group, '#3b3f4a', 0.12, 1.1, 0.27, -0.2).scale.setScalar(0.8);
+    }
+    group.add(person.group);
+    return person;
+  });
+  scene.add(group);
+  closing = { scene: scene_, group, people, t: 0, left: calm() ? CALM_SECONDS : CLOSING_SECONDS };
+  corridor.visible = true;
+}
+
+// Everything goes back to its place for the next story.
+function endClosing() {
+  if (!closing) return;
+  scene.remove(closing.group);
+  closing = null;
+  doorLeaf.rotation.y = 0;
+  skyPane.color.set('#000000');
+  back.position.set(...HOME.back);
+  back.target.position.set(...HOME.aim);
+  day.position.set(...HOME.day);
+  day.color.set(DARK ? PALETTE.blue : '#ffffff');
+  back.color.set('#ffffff');
+  face_.position.set(...HOME.face);
+  face_.distance = 1.6;
+  for (const hand of hands) hand.visible = true;
+  layTable();
+}
+
+// Time passes only while the picture is alone on the screen. A key or a click goes on to the words.
+function stepClosing(dt) {
+  closing.t += dt;
+  closing.left -= dt;
+  if (closing.t > SKIP_AFTER && (wasPressed('action') || wasClicked(0))) closing.left = 0;
+  if (closing.left <= 0) paint();
+}
+
+const between_ = ([a, b], k) => a + (b - a) * k;
+function drawClosing(dt) {
+  const { scene: now, people } = closing;
+  const k = calm() ? 1 : soft_(closing.t, 0, CLOSING_SECONDS * 0.85);
+  camera.position.set(...now.from.map((v, i) => between_([v, now.to[i]], k)));
+  camera.lookAt(...now.look);
+  // A narrow window sees less to the sides: it steps back.
+  camera.translateZ(clamp(1.6 - innerWidth / innerHeight, 0, 1.1) * 1.9);
+  camera.setViewOffset(innerWidth, innerHeight, 0, 0, innerWidth, innerHeight);
+  const fade = calm() ? 1 : soft_(closing.t, 0, 0.5);
+  const lit = between_(now.lamp, k) * fade;
+  const sunny = between_(now.sun, k) * fade;
+  const open = between_(now.door, k);
+  lamp.intensity = ROOMS[dressed].power * (DARK ? 8.5 : 8) * lit;
+  bulb.color.set(ROOMS[dressed].lamp).multiplyScalar(0.12 + 0.88 * Math.min(1, lit));
+  doorLeaf.rotation.y = -1.45 * open;
+  skyPane.color.set(DARK ? '#aebfd6' : '#f2f5f8').multiplyScalar(0.06 + 0.94 * sunny);
+  // By day the light comes in through the window; otherwise a little of it stands behind you.
+  if (now.sun[1] > 0) {
+    back.position.set(-4.6, 2.9, -1);
+    back.target.position.set(0.3, 0.3, -0.9);
+    back.color.set('#fff3dc');
+    back.intensity = (DARK ? 34 : 26) * sunny;
+  } else back.intensity = (DARK ? 7 : 4) * (0.25 + 0.5 * Math.min(1, lit)) * fade;
+  const through = now.door[1] > 0;
+  if (through) {
+    day.position.set(-1.1, 2.3, -1.6);
+    day.color.set(ROOMS[dressed].lamp);
+  }
+  day.intensity = through ? 2.4 * open * fade : (DARK ? 0.8 : 2.2) * (0.25 + 0.75 * Math.max(lit, sunny)) * fade;
+  // What light there is finds the face of the one it is about.
+  const [first] = people;
+  if (first) {
+    face_.position.set(first.group.position.x + 0.5, 1.6, first.group.position.z + 0.9);
+    face_.distance = 3.2;
+  }
+  face_.intensity = (first ? (DARK ? 1.6 : 0.8) : 0) * fade;
+  for (const hand of hands) hand.visible = !!now.hands;
+  folder.visible = now.things.includes('folder');
+  cup.visible = false;
+  const still = { fear: 20, trust: 70, strength: 100, blows: 0, harl: false, died: false };
+  for (const person of people) livePrisoner(dt, still, true, person);
+  hangs.rotation.z = calm() ? 0 : Math.sin(performance.now() / 1300) * 0.006;
 }
 // ---- The game on screen: the file, the talk, the cards, input and sound. The rules are in session.js and story.js. ----
 let tale = newTale(1);
@@ -12122,6 +13868,7 @@ function save_() {
 }
 
 function reset() {
+  endClosing();
   if (!CHAPTERS.some(c => c.id === chapter)) chapter = 'base';
   const old = wantFresh ? null : oldStory();
   wantFresh = false;
@@ -12273,6 +14020,7 @@ const baseRoom = () =>
       : actNow(tale).owner;
 const mark = entry => [say('wayMark', { way: say(`w_${entry.way}`) }), entry.sealed && say('sealedMark')].filter(Boolean).join(' · ');
 function paint() {
+  $('desk').classList.toggle('closing', closingNow());
   if (tale.trial) {
     paintCard();
     $('desk').classList.toggle('carded', !$('card').hidden);
@@ -12341,6 +14089,7 @@ function choose(question) {
 
 // Cards: everything that isn't the session itself. Each is a title, some text, and choices.
 function cardNow() {
+  if (closingNow()) return null;
   if (warned && tale.trial) return courtCard();
   if (warned && tale.trust && ['trade', 'tell', 'end'].includes(tale.phase)) return quietCard();
   const def = tale.trial ? null : caseOf(tale);
@@ -12938,13 +14687,15 @@ function goCourt(text) {
   if (tale.phase === 'end') {
     saved.remove(stateOf(tale.chapter));
     log('info', 'story', { end: tale.end });
+    beginClosing();
   }
   paint();
 }
 
+const actOfCase = id => CHAPTERS[0].acts.findIndex(a => a.cases.includes(id));
 function seatWitness() {
   const here = ['count', 'heard'].includes(tale.phase) && countNow().memory !== 'dead';
-  if (here) seat(countNow().who, false, true);
+  if (here) seat(countNow().who, false, true, yearsSince(actOfCase(countNow().id), 'court'));
   man.group.visible = here;
 }
 
@@ -13004,10 +14755,11 @@ function go(text) {
   if (tale.phase === 'end') {
     keepStory();
     log('info', 'story', tally(tale));
+    beginClosing();
   }
   if (busyFor) act.other ??= false;
   paint();
-  if (!shownCard && before !== 'room') $('ways').children[wayAt].focus({ preventScroll: true });
+  if (!shownCard && before !== 'room' && !closing) $('ways').children[wayAt].focus({ preventScroll: true });
 }
 
 // A finished story stays, for the chapters that come after.
@@ -13170,6 +14922,10 @@ function cardKeys(across, down) {
 }
 
 function update(dt) {
+  if (closingNow()) {
+    stepClosing(dt);
+    return;
+  }
   if (busyFor > 0) {
     busyFor -= dt;
     showBlows();
@@ -13224,6 +14980,7 @@ addEventListener(
       /^[1-7]$/.test(event.key) &&
       state === 'playing' &&
       !shownCard &&
+      !closingNow() &&
       busyFor <= 0
     )
       _stepDigit = +event.key;
@@ -13266,11 +15023,17 @@ function draw(dt) {
   if (_audio) hear(dt);
   document.body.classList.toggle('playing', state === 'playing');
   $('desk').classList.toggle('carded', !!shownCard);
-  if (document.activeElement === document.body && state === 'playing' && !busyFor) {
+  if (document.activeElement === document.body && state === 'playing' && !busyFor && !closingNow()) {
     if (shownCard) $('card').focus({ preventScroll: true });
     else $('ways').children[wayAt].focus({ preventScroll: true });
   }
   dressRoom(roomNow());
+  if (closing && state !== 'title') {
+    man.group.visible = mine_.visible = false;
+    moveHands(dt, true);
+    drawClosing(dt);
+    return;
+  }
   const session =
     tale.phase === 'chair' || tale.trial
       ? (aim(dt), { fear: 10, trust: 60, strength: 100, hurt: 0, blows: 0, harl: false, died: false })
@@ -13320,7 +15083,26 @@ function endRound(won, { title, detail } = {}) {
   $('over-best').textContent = isBest ? say('newBest') : '';
   log('info', 'ended', { won, title, score });
   _keepLog();
-  show(won ? 'won' : 'over');
+  _afterMoment = won ? 'won' : 'over';
+  _momentLeft = typeof lastMoment === 'function' ? lastMoment(won) : 0;
+  _sinceEnd = 0;
+  show(_momentLeft > 0 ? 'ending' : _afterMoment);
+}
+
+// What happened last deserves a look before the page with the words covers it. A game that wants this says for how many
+// seconds, `const lastMoment = won => (won ? 3 : 2);`, and draws it while `state` is 'ending'; sinceEnd() counts up from 0.
+// Everything is saved by then. Any of the main keys goes on to the page.
+let _momentLeft = 0;
+let _sinceEnd = 0;
+let _afterMoment = 'over';
+const sinceEnd = () => _sinceEnd;
+
+function _holdMoment(dt) {
+  _sinceEnd += dt;
+  _momentLeft -= dt;
+  // The key that ended the round may still be hammered: it does not count at once.
+  const skip = _sinceEnd > 0.6 && (wasPressed('action') || wasPressed('pause') || wasClicked(0));
+  if (_momentLeft <= 0 || skip) show(_afterMoment);
 }
 
 for (const line of document.querySelectorAll('.leave')) line.hidden = !canLeave();
@@ -13358,7 +15140,8 @@ function _frame(dt) {
     _muted = !_muted;
     saved.set('muted', _muted);
   }
-  if (state === 'help') {
+  if (state === 'ending') _holdMoment(dt);
+  else if (state === 'help') {
     const way = (_pressed.has('ArrowDown') ? 1 : 0) - (_pressed.has('ArrowUp') ? 1 : 0);
     if (way && $('help').scrollHeight > $('help').clientHeight + 1)
       $('help').scrollBy(0, way * 100); // more than fits: these keys read on

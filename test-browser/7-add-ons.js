@@ -23,6 +23,14 @@ async () => {
         ?.click();
     }
   };
+  const lastPicture = async () => {
+    const shown = T.closing && !T.card;
+    await until(() => {
+      T.tick(60);
+      return T.card === 'end';
+    });
+    return shown;
+  };
   const chapter = n => $('chapters').children[n];
   const store = (key, value) => localStorage.setItem(`omarchy-game:${T.name}:${key}`, JSON.stringify(value));
   const load = key => JSON.parse(localStorage.getItem(`omarchy-game:${T.name}:${key}`));
@@ -64,6 +72,7 @@ async () => {
   await pick(/Close the file/);
   out.evening = T.card === 'tell' && picks().length === 5;
   await pick(/never a Wren/);
+  out.quietPicture = await lastPicture();
   out.ended = T.card === 'end' && T.tale.end === 'empty' && load('stories').at(-1).chapter === 'quiet' && !load('state-quiet');
   await pick(/Back to the title/);
   out.stillClosed = chapter(2).disabled;
@@ -96,6 +105,7 @@ async () => {
   }
   out.fire = T.card === 'fire';
   await pick(/do not know/);
+  out.courtPicture = await lastPicture();
   out.verdict = T.card === 'end' && !!T.tale.end && !/undefined|\{/.test($('card').textContent);
   out.storyKept = load('stories').length === 1;
   await pick(/Back to the title/);

@@ -11,14 +11,20 @@
 | `src/quiet.js` | The Quiet Room: clients, trust, selling, who is told |
 | `src/trial.js` | The Transcript: charges, proof, verdicts |
 | `src/room.js` | The room in 3D, one look per owner |
-| `src/prisoner.js` | The person in the chair |
+| `src/people.js` | What everybody looks like, as data: body, face, hair, clothes, way of sitting |
+| `src/closing.js` | The last picture of each ending, as data: light, door, chair, things, people, camera |
+| `src/looks.js` | How people grow older, what tells two of them apart, and who is in a last picture |
+| `src/prisoner.js` | Makes a figure of a look, and moves the person in the chair |
+| `src/ending.js` | Draws the last pictures |
 | `src/game.js` | The desk: input, cards, file, report, sound |
 | `src/words.js` | Act one and what all acts share |
 | `src/words-water.js`, `words-carrow.js`, `words-chair.js` | Acts two and three, and the last chapter |
 | `src/words-quiet.js`, `words-trial.js` | The two chapters after the base game |
 | `src/page.html` | The page and its styles |
 
-`session.js`, `story.js`, `quiet.js` and `trial.js` draw nothing.
+`session.js`, `story.js`, `quiet.js`, `trial.js`, `people.js`, `closing.js` and `looks.js` draw nothing.
+
+When a story ends it is saved at once. Then its last picture is shown, and `update` in `game.js` counts the seconds until the words come. The shared `lastMoment` is not used, because a story has no `endRound`.
 
 ## The shared frame
 
@@ -42,13 +48,13 @@ Saves are in the browser's storage under `omarchy-game:shift-work:`. `state` is 
 
 ## Adding content
 
-- **A case**: an entry in `CASES` and `PEOPLE` in `src/story.js`, listed in an act in `CHAPTERS`. Its words use keys made from the ids: `q_` question, `a_` answers 0 to 2, `c_` outcomes, `f_` paper, `b_` demand, `o_` first sight, `m_` memory.
-- **A chapter**: another entry in `CHAPTERS`. `needs` names a chapter whose last finished story it reads.
+- **A case**: an entry in `CASES` and `PEOPLE` in `src/story.js`, listed in an act in `CHAPTERS`. Its words use keys made from the ids: `q_` question, `a_` answers 0 to 2, `c_` outcomes, `f_` paper, `b_` demand, `o_` first sight, `m_` memory. Whoever is new also needs a look in `src/people.js`; a test checks that at least four things tell them from everybody else.
+- **A chapter**: another entry in `CHAPTERS`. `needs` names a chapter whose last finished story it reads. Every ending needs a picture in `src/closing.js`.
 
 ## Tests
 
 - `npm test`: checks that `index.html` is up to date, then unit tests. `testlib/bots.js` plays the whole story in ten ways and reaches every ending. The tests check that patience finds more truth and cruelty does not.
-- `npm run coverage`: 100% of lines, branches and functions of `session.js`, `story.js`, `quiet.js`, `trial.js` and two shared files.
+- `npm run coverage`: 100% of lines, branches and functions of `session.js`, `story.js`, `quiet.js`, `trial.js`, `looks.js` and two shared files.
 - `npm run mutation`: fails if a change to the rules goes unnoticed. Needs Node 24 or newer.
 - `npm run browser`: plays in a headless browser. Needs `playwright-cli`.
 

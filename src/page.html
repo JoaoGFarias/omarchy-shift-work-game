@@ -29,7 +29,7 @@
   #papers p { padding: 8px 10px; margin-bottom: 7px; border-left: 3px solid var(--edge); background: color-mix(in srgb, var(--foreground) 6%, transparent); font-size: 15px; }
   #talk { position: absolute; left: 16px; right: calc(var(--side) + 32px); bottom: 14px; box-sizing: border-box; padding: 13px 16px; border-radius: 6px; max-height: 62vh; overflow-y: auto; } #did { color: var(--soft); } #says { font-size: 19px; min-height: 2.8em; white-space: pre-line; } #hint { min-height: 1.4em; color: var(--soft); font-size: 15px; margin: 6px 0 !important; }
   #ways { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; } #ways button { flex: 1 1 auto; } #ways button b { font-weight: 400; font-size: 13px; margin-right: 5px; } #ways button.on { border-color: var(--bright); outline: 2px solid var(--bright); }
-  #card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(92vw, 760px); max-height: 92vh; box-sizing: border-box; padding: 26px 34px; overflow-y: auto; border-radius: 6px; border: 1px solid var(--edge); border-top: 5px solid var(--edge); background: color-mix(in srgb, var(--background) 96%, transparent); outline: none; } #desk.carded > :not(#card) { visibility: hidden; }
+  #card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(92vw, 760px); max-height: 92vh; box-sizing: border-box; padding: 26px 34px; overflow-y: auto; border-radius: 6px; border: 1px solid var(--edge); border-top: 5px solid var(--edge); background: color-mix(in srgb, var(--background) 96%, transparent); outline: none; } #desk.carded > :not(#card), #desk.closing > * { visibility: hidden; }
   #card.beside { left: auto; right: 16px; transform: translateY(-50%); width: min(60vw, 700px); } #hint.sure { color: var(--red-text); font-weight: 700; }
   #card h2 { font-size: 27px; color: var(--text); letter-spacing: 1px; margin: 2px 0 12px; } #card-over { color: var(--soft); font-size: 14px; } #card-text p, #card-text ul { margin: 0 0 12px !important; } #card-text ul { padding-left: 1.3em; } #card-text h3 { margin: 18px 0 7px; } #card-text .said { border-left: 3px solid var(--edge); padding-left: 11px; font-size: 15px; } #card-text .false { border-left-style: dashed; }
   #card-picks { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 14px; } #card-picks h3 { flex-basis: 100%; margin-top: 8px !important; } #card-picks .line { flex-basis: 100%; text-align: left; } #card-picks [aria-pressed=true] { border-color: var(--bright); outline: 1px solid var(--bright); } #card-picks [aria-pressed=true]::before { content: "✓ "; }
@@ -152,9 +152,13 @@ const PAD = { 2: 'c', 3: 'e', 4: 'i', 8: '?' };      // what a gamepad's other b
 // @include quiet.js
 // @include trial.js
 // @include story.js
+// @include people.js
+// @include closing.js
+// @include looks.js
 // @include shared/effects.js
 // @include room.js
 // @include prisoner.js
+// @include ending.js
 // @include game.js
 // @include shared/loop.js
 </script>

@@ -93,6 +93,9 @@ let mine_;
 let hands;
 let cup;
 let folder;
+let doorLeaf;
+let corridor;
+let skyPane;
 let spots_ = [];
 const plaster = (w, h, base, low) =>
   drawn(w, h, (ink, wide, high) => {
@@ -124,6 +127,30 @@ const plaster = (w, h, base, low) =>
       for (let k = 0; k < 7; k++) ink.lineTo((x += (chance() - 0.5) * 34), (y += chance() * 26));
       ink.stroke();
     }
+  });
+// What lies on the table. The Carrows write nothing down, and in the court it is not you who writes.
+function layTable() {
+  folder.visible = !['carrow', 'court'].includes(dressed);
+  cup.visible = dressed !== 'court';
+}
+
+// A lit corridor, painted: floor, walls and a far lamp.
+const passage = colours =>
+  drawn(220, 510, (ink, wide, high) => {
+    const shade = (k, to = '#000000') => `#${blend_(colours.wall, colours.lamp, 0.35).lerp(col(to), k).getHexString()}`;
+    const shape = (fill, ...points) => {
+      ink.fillStyle = fill;
+      ink.beginPath();
+      for (const [x, y] of points) ink.lineTo(x * wide, y * high);
+      ink.fill();
+    };
+    const [l, r, t, b] = [0.34, 0.66, 0.4, 0.62];
+    shape(shade(0.25), [0, 0], [l, t], [l, b], [0, 1]);
+    shape(shade(0.35), [1, 0], [r, t], [r, b], [1, 1]);
+    shape(shade(0.1), [0, 0], [1, 0], [r, t], [l, t]);
+    shape(shade(0.55), [0, 1], [l, b], [r, b], [1, 1]);
+    shape(shade(0.3, colours.lamp), [l, t], [r, t], [r, b], [l, b]);
+    shape(shade(0.85, colours.lamp), [0.42, 0.2], [0.58, 0.2], [0.55, 0.24], [0.45, 0.24]);
   });
 function dressRoom(owner) {
   if (dressed === owner) return;
@@ -171,23 +198,32 @@ function dressRoom(owner) {
   if (owner !== 'court') turned(group, metal, 0.95, 0.004, -0.9, 0.13, 0.012); // the drain
   // The door, with a small window to the corridor.
   block(group, dark, -1.55, 1.05, -2.57, 1.02, 2.14, 0.06);
-  block(group, wood, -1.55, 1.04, -2.54, 0.88, 2.04, 0.06);
-  const pane = block(
-    group,
-    new THREE.MeshBasicMaterial({ color: blend_(colours.lamp, PALETTE.background, 0.35) }),
-    -1.55,
-    1.62,
-    -2.5,
-    0.26,
-    0.2,
-    0.02,
-    false,
-  );
-  pane.castShadow = false;
-  for (const x of [-0.07, 0, 0.07]) block(group, dark, -1.55 + x, 1.62, -2.485, 0.012, 0.2, 0.012);
+  // Behind the leaf there is the corridor, which is seen only when the door stands open.
+  corridor = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 2.04), new THREE.MeshBasicMaterial({ map: passage(colours) }));
+  corridor.position.set(-1.55, 1.04, -2.535);
+  group.add(corridor);
+  doorLeaf = new THREE.Group();
+  doorLeaf.position.set(-1.99, 0, -2.5);
+  group.add(doorLeaf);
+  block(doorLeaf, wood, 0.44, 1.04, -0.02, 0.88, 2.04, 0.06);
+  const pane = new THREE.MeshBasicMaterial({ color: blend_(colours.lamp, PALETTE.background, 0.35) });
+  block(doorLeaf, pane, 0.44, 1.62, 0.02, 0.26, 0.2, 0.02, false);
+  for (const x of [-0.07, 0, 0.07]) block(doorLeaf, dark, 0.44 + x, 1.62, 0.035, 0.012, 0.2, 0.012);
   const knob = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 12), brass);
-  knob.position.set(-1.2, 1, -2.47);
-  group.add(knob);
+  knob.position.set(0.79, 1, 0.05);
+  doorLeaf.add(knob);
+  // The window is in the wall beside you, out of sight until a story ends.
+  skyPane = new THREE.MeshBasicMaterial({ color: '#000000' });
+  block(group, skyPane, -2.595, 1.75, -1.2, 0.01, 1.1, 0.86, false);
+  for (const [y, z, h, d] of [
+    [2.33, -1.2, 0.06, 1],
+    [1.17, -1.2, 0.07, 1.06],
+    [1.75, -1.66, 1.2, 0.06],
+    [1.75, -0.74, 1.2, 0.06],
+    [1.75, -1.2, 1.1, 0.03],
+    [1.85, -1.2, 0.03, 0.86],
+  ])
+    block(group, wood, -2.575, y, z, 0.07, h, d);
   // The table.
   block(group, wood, 0, TOP - 0.025, 0, 1.7, 0.05, 0.86);
   for (const [x, z] of [
@@ -422,8 +458,7 @@ function dressRoom(owner) {
       turned(group, brass, x, 0.8 + h + 0.03, -2.12, 0.014, 0.06);
     }
   }
-  if (folder) folder.visible = !['carrow', 'court'].includes(owner); // the one writes nothing down, in the other it is not you who writes
-  if (cup) cup.visible = owner !== 'court';
+  if (folder) layTable();
   scene.add(group);
   lamp.color.set(colours.lamp);
   bulb.color.set(colours.lamp);

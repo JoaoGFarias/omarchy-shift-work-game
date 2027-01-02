@@ -108,6 +108,7 @@ function save_() {
 }
 
 function reset() {
+  endClosing();
   if (!CHAPTERS.some(c => c.id === chapter)) chapter = 'base';
   const old = wantFresh ? null : oldStory();
   wantFresh = false;
@@ -259,6 +260,7 @@ const baseRoom = () =>
       : actNow(tale).owner;
 const mark = entry => [say('wayMark', { way: say(`w_${entry.way}`) }), entry.sealed && say('sealedMark')].filter(Boolean).join(' · ');
 function paint() {
+  $('desk').classList.toggle('closing', closingNow());
   if (tale.trial) {
     paintCard();
     $('desk').classList.toggle('carded', !$('card').hidden);
@@ -327,6 +329,7 @@ function choose(question) {
 
 // Cards: everything that isn't the session itself. Each is a title, some text, and choices.
 function cardNow() {
+  if (closingNow()) return null;
   if (warned && tale.trial) return courtCard();
   if (warned && tale.trust && ['trade', 'tell', 'end'].includes(tale.phase)) return quietCard();
   const def = tale.trial ? null : caseOf(tale);
@@ -924,13 +927,15 @@ function goCourt(text) {
   if (tale.phase === 'end') {
     saved.remove(stateOf(tale.chapter));
     log('info', 'story', { end: tale.end });
+    beginClosing();
   }
   paint();
 }
 
+const actOfCase = id => CHAPTERS[0].acts.findIndex(a => a.cases.includes(id));
 function seatWitness() {
   const here = ['count', 'heard'].includes(tale.phase) && countNow().memory !== 'dead';
-  if (here) seat(countNow().who, false, true);
+  if (here) seat(countNow().who, false, true, yearsSince(actOfCase(countNow().id), 'court'));
   man.group.visible = here;
 }
 
@@ -990,10 +995,11 @@ function go(text) {
   if (tale.phase === 'end') {
     keepStory();
     log('info', 'story', tally(tale));
+    beginClosing();
   }
   if (busyFor) act.other ??= false;
   paint();
-  if (!shownCard && before !== 'room') $('ways').children[wayAt].focus({ preventScroll: true });
+  if (!shownCard && before !== 'room' && !closing) $('ways').children[wayAt].focus({ preventScroll: true });
 }
 
 // A finished story stays, for the chapters that come after.
@@ -1156,6 +1162,10 @@ function cardKeys(across, down) {
 }
 
 function update(dt) {
+  if (closingNow()) {
+    stepClosing(dt);
+    return;
+  }
   if (busyFor > 0) {
     busyFor -= dt;
     showBlows();
@@ -1210,6 +1220,7 @@ addEventListener(
       /^[1-7]$/.test(event.key) &&
       state === 'playing' &&
       !shownCard &&
+      !closingNow() &&
       busyFor <= 0
     )
       _stepDigit = +event.key;
@@ -1252,11 +1263,17 @@ function draw(dt) {
   if (_audio) hear(dt);
   document.body.classList.toggle('playing', state === 'playing');
   $('desk').classList.toggle('carded', !!shownCard);
-  if (document.activeElement === document.body && state === 'playing' && !busyFor) {
+  if (document.activeElement === document.body && state === 'playing' && !busyFor && !closingNow()) {
     if (shownCard) $('card').focus({ preventScroll: true });
     else $('ways').children[wayAt].focus({ preventScroll: true });
   }
   dressRoom(roomNow());
+  if (closing && state !== 'title') {
+    man.group.visible = mine_.visible = false;
+    moveHands(dt, true);
+    drawClosing(dt);
+    return;
+  }
   const session =
     tale.phase === 'chair' || tale.trial
       ? (aim(dt), { fear: 10, trust: 60, strength: 100, hurt: 0, blows: 0, harl: false, died: false })

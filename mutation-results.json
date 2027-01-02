@@ -18,5 +18,15 @@
     "ignored": 0,
     "fingerprint": "bfb3a927a716",
     "date": "2027-01-01"
+  },
+  "src/looks.js": {
+    "changes": 114,
+    "failed": 114,
+    "endless": 0,
+    "unnoticed": 0,
+    "limits": 0,
+    "ignored": 0,
+    "fingerprint": "379d36abc9c3",
+    "date": "2027-01-02"
   }
 }

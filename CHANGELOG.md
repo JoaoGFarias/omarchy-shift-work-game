@@ -4,6 +4,9 @@ Numbers are MAJOR.MINOR.PATCH. MAJOR: something saved or shared from before no l
 
 ## Next
 
+- Everybody in all three chapters has a body, a face, hair, clothes and a way of sitting of their own. In the court they have grown older.
+- Each of the fifteen endings shows a last picture of the room before the words. Any main key or a click goes on. With less motion it stands still.
+
 ## 1.1.0 (2027-01-02)
 
 - **The Quiet Room**, a new chapter: no owner, three clients, four cases. What you hear can be sold. Five endings.

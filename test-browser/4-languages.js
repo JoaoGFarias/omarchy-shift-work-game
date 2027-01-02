@@ -55,6 +55,7 @@ async () => {
       if (T.busy) {
         T.tick(400);
       }
+      while (T.closing) T.tick(120);
       const s = T.tale.session;
       const room = !T.card;
       if (room) {
